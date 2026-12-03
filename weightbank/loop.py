@@ -211,7 +211,6 @@ def finish(ledger: Ledger, entry: dict[str, Any], stuck: str | None = None) -> N
     else:
         comparison[ABANDONED] = stuck or "its runs ended without three finite seeds at one rate on both sides"
         entry["reading"] = f"The comparison is abandoned: {comparison[ABANDONED]}. No round picks it again while the ledger marks it so."
-    ledger.write()
 
 
 def main() -> None:
@@ -240,7 +239,8 @@ def main() -> None:
         subprocess.run([sys.executable, "-m", "weightbank.train", *missing[0].command], check=True)
     ledger = Ledger.read()
     finish(ledger, ledger.rounds[-1], stuck)
-    report.main()
+    report.main(ledger)
+    ledger.write()
 
 
 if __name__ == "__main__":

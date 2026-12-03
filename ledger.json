@@ -233,12 +233,13 @@
   {
    "id": "a-pick-freed-from-the-fixed-map-beats-the-fixed-map",
    "priority": 1,
-   "status": "open",
+   "status": "refuted",
    "statement": "A per-token pick laid over a good assignment beats that assignment: the freed pick, which starts as the mod map and is let go once the chunks have specialised, reaches a lower loss than the mod map over the same two banks at the same steps, its rate chosen by the same protocol. The freed model stores the routers on top of the banks, 1.0% more weights. A pick that never leaves the map is the mod map, so the report says how far the freed picks moved off it.",
    "settle": [
     {
      "lower": {"shared": "both", "pick": "freed", "steps": 32000},
-     "higher": {"shared": "both", "steps": 32000}
+     "higher": {"shared": "both", "steps": 32000},
+     "differences": [0.0189, 0.0143, 0.0226]
     }
    ]
   },
@@ -250,7 +251,8 @@
    "settle": [
     {
      "lower": {"shared": "both", "pick": "freed", "steps": 32000},
-     "higher": {"shared": "both", "pick": "routed", "steps": 32000}
+     "higher": {"shared": "both", "pick": "routed", "steps": 32000},
+     "differences": [-0.0005, -0.0057, 0.0059]
     }
    ]
   },
@@ -607,6 +609,29 @@
    "differences": [0.0178, 0.0124, 0.0132],
    "reading": "32000/both-ends-modern reached 1.0157 nats per byte with 3,289,936 stored weights at rate 0.002; 32000/both-modern reached 1.0012 with 3,289,936 at rate 0.002. Lower minus higher by seed: +0.0178, +0.0124, +0.0132. own-ends-beat-the-all-shared-map went from open to refuted.",
    "note": "In plain words: a fixed map that gives the first and the last module chunks of their own and cycles the six modules between them through the other two chunks, 0 1 2 1 2 1 2 3, is worse than the mod map at the same stored weights: 1.0157 against 1.0012, above it at every seed by 0.0178, 0.0124 and 0.0132. It trained at the mod map's learning rate with no sweep of its own. With the bank held at four chunks, own ends leave two chunks for six modules. What the round does not show: own ends added on top of a shared middle at more stored weights, a larger bank, or a rate chosen for this map."
+  },
+  {
+   "hypothesis": "a-pick-freed-from-the-fixed-map-beats-the-fixed-map",
+   "lower": {"shared": "both", "pick": "freed", "steps": 32000},
+   "higher": {"shared": "both", "steps": 32000},
+   "budget_gpu_hours": 12.0,
+   "estimated_gpu_hours": 7.6,
+   "why": "a-pick-freed-from-the-fixed-map-beats-the-fixed-map (priority 1) is the highest-priority open hypothesis with an unfinished comparison that fits 12 GPU-hours; the cheapest is 32000/both-freed against 32000/both, estimated at 7.6 GPU-hours.",
+   "runs": [
+    "runs/32000/both-freed-lr0.001-s0.json",
+    "runs/32000/both-freed-lr0.002-s0.json",
+    "runs/32000/both-freed-lr0.002-s1.json",
+    "runs/32000/both-freed-lr0.002-s2.json",
+    "runs/8000/both-freed-lr0.0005-s0.json",
+    "runs/8000/both-freed-lr0.001-s0.json",
+    "runs/8000/both-freed-lr0.002-s0.json"
+   ],
+   "rows": ["32000/both-freed", "8000/both-freed"],
+   "gpu_hours": 6.5,
+   "statuses": {"a-pick-freed-from-the-fixed-map-beats-the-fixed-map": ["open", "refuted"]},
+   "differences": [0.0189, 0.0143, 0.0226],
+   "reading": "32000/both-freed reached 1.0320 nats per byte with 3,394,952 stored weights at rate 0.002; 32000/both reached 1.0134 with 3,360,512 at rate 0.002. Lower minus higher by seed: +0.0189, +0.0143, +0.0226. a-pick-freed-from-the-fixed-map-beats-the-fixed-map went from open to refuted.",
+   "note": "In plain words: a per-token pick that starts as the mod map does not beat the mod map. The choices: the pick is freed after a quarter of training (the point the frozen and stopped diagnostics use), and it leaves the map by a bonus of 6 on the score of the module's mod-map chunk that falls in a straight line to nothing by half of training, so the last half trains, and the evaluation uses, the router alone. The freed model ends at 1.0320 against the mod map's 1.0134, above it at every seed by 0.0189, 0.0143 and 0.0226, and level with the pick learned from the first step (1.0321; freed minus learned by seed -0.0005, -0.0057, +0.0059, inside the freed model's seed spread, so that hypothesis stays open by the rule). How far the picks moved: in the feed-forward bank not at all (the router reproduces the mod map on every validation token at two seeds and on all but 108 of 40 million picks at the third); in the attention bank 29%, 22% and 43% of picks are off the map, and 7, 7 and 5 of the 8 modules still pick their mod-map chunk most often. The logged validation loss tracks the mod map's up to the handover and is 0.03 to 0.06 above it a thousand steps later; the distance never closes. So this model's feed-forward picks are the mod map's and its attention picks are a per-token pick laid over the mod map, and it ends level with the pick learned from the start. What the round does not show: a pick freed later, a bonus that decays more slowly or never reaches nothing, or a pick freed in one bank only."
   }
  ],
  "cells": [
@@ -884,6 +909,43 @@
      "seed": 2,
      "loss": 1.0135,
      "seconds": 3664
+    }
+   ]
+  },
+  {
+   "cell": {"shared": "both", "pick": "freed", "steps": 32000},
+   "stored_weights": 3394952,
+   "rate": 0.002,
+   "loss": 1.032,
+   "seed_sd": 0.0047,
+   "runs": [
+    {
+     "file": "runs/32000/both-freed-lr0.001-s0.json",
+     "rate": 0.001,
+     "seed": 0,
+     "loss": 1.0348,
+     "seconds": 5034
+    },
+    {
+     "file": "runs/32000/both-freed-lr0.002-s0.json",
+     "rate": 0.002,
+     "seed": 0,
+     "loss": 1.0311,
+     "seconds": 4956
+    },
+    {
+     "file": "runs/32000/both-freed-lr0.002-s1.json",
+     "rate": 0.002,
+     "seed": 1,
+     "loss": 1.0279,
+     "seconds": 4899
+    },
+    {
+     "file": "runs/32000/both-freed-lr0.002-s2.json",
+     "rate": 0.002,
+     "seed": 2,
+     "loss": 1.0371,
+     "seconds": 4856
     }
    ]
   },
@@ -1722,6 +1784,27 @@
     {"file": "runs/8000/both-c8-lr0.001-s0.json", "rate": 0.001, "seed": 0, "loss": 1.0788, "seconds": 533},
     {"file": "runs/8000/both-c8-lr0.001-s1.json", "rate": 0.001, "seed": 1, "loss": 1.0743, "seconds": 550},
     {"file": "runs/8000/both-c8-lr0.001-s2.json", "rate": 0.001, "seed": 2, "loss": 1.0773, "seconds": 489}
+   ]
+  },
+  {
+   "cell": {"shared": "both", "pick": "freed", "steps": 8000},
+   "stored_weights": 3394952,
+   "runs": [
+    {
+     "file": "runs/8000/both-freed-lr0.0005-s0.json",
+     "rate": 0.0005,
+     "seed": 0,
+     "loss": 1.1943,
+     "seconds": 1216
+    },
+    {
+     "file": "runs/8000/both-freed-lr0.001-s0.json",
+     "rate": 0.001,
+     "seed": 0,
+     "loss": 1.122,
+     "seconds": 1270
+    },
+    {"file": "runs/8000/both-freed-lr0.002-s0.json", "rate": 0.002, "seed": 0, "loss": 1.1, "seconds": 1228}
    ]
   },
   {

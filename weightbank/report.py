@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import colorsys
 import math
 import textwrap
 from collections.abc import Sequence
@@ -84,6 +85,9 @@ DODGE = {NO_ROUTER: -9, "both-routed": 0, NOISE_FREE: 9, KEYS: 18}
 MARKERS = {"ff-routed": "D", "attn-routed": "D", "both-routed": "D", NOISE_FREE: "^", KEYS: "v"}
 assert COLORS.keys() == MARKERS.keys() == set(PICKING)
 LATER_DODGE = 9
+LATER_MARKERS = (("*", 14), ("P", 10), ("X", 10), ("h", 10), ("p", 10))
+GROUPED_SMALLER = 3
+GOLDEN_TURN = 0.618033988749895
 LATER_COLORS = ("#e6ab02", "#a6761d", "#66a61e", "#b3261e", "#1f3a8a", "#0e9aa7", "#7a3b8f", "#d4578f", "#5b6b2f")
 DRAW_DODGE = -8
 DRAW_CLEAR = 3
@@ -763,7 +767,17 @@ def beside_classic_table(ledger: Ledger, steps: int) -> str:
 class Mark:
     label: str
     color: str
+    marker: str
+    size: int
     rows: list[Row]
+
+
+def later_style(index: int) -> tuple[str, str, int]:
+    marker, size = LATER_MARKERS[index // len(LATER_COLORS) % len(LATER_MARKERS)]
+    if index < len(LATER_COLORS):
+        return LATER_COLORS[index], marker, size
+    red, green, blue = colorsys.hls_to_rgb(index * GOLDEN_TURN % 1, 0.42, 0.65)
+    return f"#{round(red * 255):02x}{round(green * 255):02x}{round(blue * 255):02x}", marker, size
 
 
 def marks(ledger: Ledger, later: Sequence[Row]) -> list[Mark]:
@@ -771,16 +785,14 @@ def marks(ledger: Ledger, later: Sequence[Row]) -> list[Mark]:
     grouped: dict[str, list[Row]] = {}
     for row in later:
         grouped.setdefault(ledger.key({**row.cell, DRAW: no_draw}), []).append(row)
-    if len(grouped) > len(LATER_COLORS):
-        raise ValueError(f"{len(grouped)} later cells and {len(LATER_COLORS)} colours to tell them apart")
     draws = ledger.axis(DRAW).words
     return [
         Mark(
             plain_words(rows[0].cell).replace(draws[rows[0].cell[DRAW]], ", ".join(draws[row.cell[DRAW]] for row in rows)),
-            color,
+            *later_style(index),
             rows,
         )
-        for rows, color in zip(grouped.values(), LATER_COLORS)
+        for index, rows in enumerate(grouped.values())
     ]
 
 
@@ -1051,8 +1063,8 @@ def panel(
                 [mean],
                 yerr=[[mean - min(losses)], [max(losses) - mean]],
                 color=mark.color,
-                marker="*",
-                markersize=11 if grouped else 14,
+                marker=mark.marker,
+                markersize=mark.size - GROUPED_SMALLER * grouped,
                 markeredgecolor=SURFACE,
                 capsize=3 if grouped else 5,
                 linewidth=1 if grouped else 1.5,
@@ -1109,9 +1121,9 @@ def chart(budget: Budget, ledger: Ledger) -> None:
         0.5,
         0.008,
         "The fixed map at 4 chunks and the three points with both kinds picked per token store the same weights to within 1.2% and are drawn side by side.\n"
-        "A star is drawn just right of its stored weights; in the enlarged panel the small stars of several draws are spread out to its left, the first the legend names nearest.\n"
+        f"A star, or past {len(LATER_COLORS)} cells another filled shape, is drawn just right of its stored weights; in the enlarged panel the small marks of several draws are spread out to its left, the first the legend names nearest.\n"
         f"Lines and every point whose label names no architecture are the {architecture.words[architecture.default]};"
-        " stars that name another architecture are compared with one another.",
+        " marks that name another architecture are compared with one another.",
         color=MUTED,
         fontsize=9,
         ha="center",
@@ -1123,8 +1135,9 @@ def chart(budget: Budget, ledger: Ledger) -> None:
     curves(ledger, budget.steps, [mark for mark in later if mark.rows[0] in lead])
 
 
-def main() -> None:
-    ledger = Ledger.read()
+def main(ledger: Ledger | None = None) -> None:
+    if ledger is None:
+        ledger = Ledger.read()
     ledger.refresh(RUNS)
     first = read_budget(FIRST_STEPS, {name: FIRST_RATE for name in ROUNDS_ONE_AND_TWO}, SEEDS)
     short = {name: complete(name, short_sweep(name)) for name in ARMS}

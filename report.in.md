@@ -646,6 +646,22 @@ map's, so three quarters of its picks fall off the map by chance.
 
 {{off-map}}
 
+Round 12 trained `both-freed`. It ends at 1.0320, against 1.0134 for the mod map: above it
+at every seed, by 0.0189, 0.0143 and 0.0226. It ends level with the pick learned from the
+first step (1.0321): freed minus learned is -0.0005, -0.0057 and +0.0059 at the three
+seeds.
+
+The freed picks did leave the map, in one bank. The feed-forward routers reproduce the mod
+map: no validation pick is off it at two seeds, and 108 of 40 million at the third. The
+attention routers put 29%, 22% and 43% of picks off the map, while 7, 7 and 5 of the 8
+modules still pick their mod-map chunk most often. So the freed model's feed-forward
+picks are the mod map's, and its attention picks are a per-token pick over the mod map. The
+logged validation loss shows when the distance opens: up to the handover the freed model
+tracks the mod map (within 0.005 at step 8,000), a thousand steps into the handover it is
+0.03 to 0.06 above it, and it ends 0.014 to 0.022 above it; after step 9,000 the distance
+is never under 0.011 at any seed. These runs do not say why the handover costs that: the
+attention picks leaving the map and the decaying bonus arrive together.
+
 ## Reuse without a router, by number of chunks
 
 The fixed map at 4 chunks is cycle sharing in the sense of Takase and Kiyono (2021, "Lessons

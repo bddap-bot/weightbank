@@ -239,8 +239,8 @@ hand in the ledger; statuses are computed.
 |---|---|---|---|---|
 | 1 | low-rank-correction | A shared bank plus a low-rank correction per module beats plain sharing at equal stored weights: one chunk per bank with a rank-24 correction in each of the 8 modules reaches a lower loss than the fixed map with two chunks, which stores 2,304 more weights (0.1%). | `32000/both-c1-r24` below `32000/both-c2`: +0.0094, +0.0081, +0.0023 | **refuted** |
 | 1 | halving-stored-weights-costs-loss-at-equal-compute | At equal compute in the modern architecture, halving the stored weights costs loss: the plain model of eight modules at width 256, which owns all eight chunks of each kind, reaches a lower loss than eight modules sharing four chunks through the fixed map. The two multiply by the same number of weights per token; the shared model stores 3,289,936 weights, 51% of the plain model's 6,444,192. Supported means sharing has a price at equal compute, and the differences are its size; refuted would mean the shared model reaches the lower loss with half the weights; open, that three seeds do not separate the two. | `32000/modern` below `32000/both-modern`: -0.0154, -0.0217, -0.0209 | **supported** |
-| 1 | a-pick-freed-from-the-fixed-map-beats-the-fixed-map | A per-token pick laid over a good assignment beats that assignment: the freed pick, which starts as the mod map and is let go once the chunks have specialised, reaches a lower loss than the mod map over the same two banks at the same steps, its rate chosen by the same protocol. The freed model stores the routers on top of the banks, 1.0% more weights. A pick that never leaves the map is the mod map, so the report says how far the freed picks moved off it. | `32000/both-freed` below `32000/both`: not run | **open** |
-| 1 | a-pick-freed-from-the-fixed-map-beats-a-pick-learned-from-the-start | A per-token pick that starts as the fixed map and is freed only once the chunks have specialised beats a pick learned from the first step. A chunk has to be something stable before choosing among chunks can mean anything. The pick value freed is that pick: every module computes through the mod map for the first quarter of training with the routers idle; from then on the routers pick per token, with a bonus of 6 on the score of the module's mod-map chunk (under 1% of sampled picks leave the map at that moment) that falls in a straight line to nothing by half of training. The second half trains the router alone, and that is the model evaluated. A model whose picks never leave the mod map is the mod map, which already ends below the pick learned from the start, so the comparison counts only with the share of picks off the map the report gives beside it. | `32000/both-freed` below `32000/both-routed`: not run | **open** |
+| 1 | a-pick-freed-from-the-fixed-map-beats-the-fixed-map | A per-token pick laid over a good assignment beats that assignment: the freed pick, which starts as the mod map and is let go once the chunks have specialised, reaches a lower loss than the mod map over the same two banks at the same steps, its rate chosen by the same protocol. The freed model stores the routers on top of the banks, 1.0% more weights. A pick that never leaves the map is the mod map, so the report says how far the freed picks moved off it. | `32000/both-freed` below `32000/both`: +0.0189, +0.0143, +0.0226 | **refuted** |
+| 1 | a-pick-freed-from-the-fixed-map-beats-a-pick-learned-from-the-start | A per-token pick that starts as the fixed map and is freed only once the chunks have specialised beats a pick learned from the first step. A chunk has to be something stable before choosing among chunks can mean anything. The pick value freed is that pick: every module computes through the mod map for the first quarter of training with the routers idle; from then on the routers pick per token, with a bonus of 6 on the score of the module's mod-map chunk (under 1% of sampled picks leave the map at that moment) that falls in a straight line to nothing by half of training. The second half trains the router alone, and that is the model evaluated. A model whose picks never leave the mod map is the mod map, which already ends below the pick learned from the start, so the comparison counts only with the share of picks off the map the report gives beside it. | `32000/both-freed` below `32000/both-routed`: -0.0005, -0.0057, +0.0059 | **open** |
 | 2 | reuse-survives-the-modern-architecture | The gain from reuse survives the modern architecture: with rotary positions, root-mean-square norms and a gated feed-forward, eight modules reusing four chunks still beat the plain model of four modules. | `32000/both-modern` below `32000/plain-l4-modern`: -0.0425, -0.0422, -0.0326 | **supported** |
 | 2 | sharing-beats-a-narrowed-modern-model | In the modern architecture the shared model beats a plain model that keeps all eight modules and stores no fewer weights: eight modules reusing four chunks through the fixed map reach a lower loss than the plain model narrowed to width 184, the width nearest to the shared model's stored weights among multiples of 8, which stores 70,088 more weights (2.1%). | `32000/both-modern` below `32000/plain-w184-modern`: -0.0115, -0.0097, -0.0152 | **supported** |
 | 2 | the-mod-map-beats-a-map-drawn-at-random | Which module uses which chunk matters: in the modern architecture the mod map, where every chunk serves two modules four apart, reaches a lower loss than a fixed map drawn at random over the same four chunks. A drawn map uses every chunk, so it stores exactly the mod map's weights, and it trains at the mod map's learning rate. One comparison per drawn map: supported means every drawn map is worse, refuted that every one is better, and open that the maps do not all fall on one side by more than the spread of training seeds. | `32000/both-modern` below `32000/both-drawn-d1-modern`: -0.0210, -0.0175, -0.0203<br>`32000/both-modern` below `32000/both-drawn-d2-modern`: -0.0135, -0.0099, -0.0104<br>`32000/both-modern` below `32000/both-drawn-d3-modern`: -0.0051, +0.0030, -0.0033<br>`32000/both-modern` below `32000/both-drawn-d4-modern`: -0.0015, +0.0030, -0.0011 | **open** |
@@ -399,6 +399,16 @@ own-ends-beat-the-all-shared-map (priority 4) is the highest-priority open hypot
 
 In plain words: a fixed map that gives the first and the last module chunks of their own and cycles the six modules between them through the other two chunks, 0 1 2 1 2 1 2 3, is worse than the mod map at the same stored weights: 1.0157 against 1.0012, above it at every seed by 0.0178, 0.0124 and 0.0132. It trained at the mod map's learning rate with no sweep of its own. With the bank held at four chunks, own ends leave two chunks for six modules. What the round does not show: own ends added on top of a shared middle at more stored weights, a larger bank, or a rate chosen for this map.
 
+### Round 12: a-pick-freed-from-the-fixed-map-beats-the-fixed-map
+
+a-pick-freed-from-the-fixed-map-beats-the-fixed-map (priority 1) is the highest-priority open hypothesis with an unfinished comparison that fits 12 GPU-hours; the cheapest is 32000/both-freed against 32000/both, estimated at 7.6 GPU-hours.
+
+32000/both-freed reached 1.0320 nats per byte with 3,394,952 stored weights at rate 0.002; 32000/both reached 1.0134 with 3,360,512 at rate 0.002. Lower minus higher by seed: +0.0189, +0.0143, +0.0226. a-pick-freed-from-the-fixed-map-beats-the-fixed-map went from open to refuted.
+
+7 runs, 6.5 GPU-hours of training against an estimate of 7.6; ledger rows written: `32000/both-freed`, `8000/both-freed`.
+
+In plain words: a per-token pick that starts as the mod map does not beat the mod map. The choices: the pick is freed after a quarter of training (the point the frozen and stopped diagnostics use), and it leaves the map by a bonus of 6 on the score of the module's mod-map chunk that falls in a straight line to nothing by half of training, so the last half trains, and the evaluation uses, the router alone. The freed model ends at 1.0320 against the mod map's 1.0134, above it at every seed by 0.0189, 0.0143 and 0.0226, and level with the pick learned from the first step (1.0321; freed minus learned by seed -0.0005, -0.0057, +0.0059, inside the freed model's seed spread, so that hypothesis stays open by the rule). How far the picks moved: in the feed-forward bank not at all (the router reproduces the mod map on every validation token at two seeds and on all but 108 of 40 million picks at the third); in the attention bank 29%, 22% and 43% of picks are off the map, and 7, 7 and 5 of the 8 modules still pick their mod-map chunk most often. The logged validation loss tracks the mod map's up to the handover and is 0.03 to 0.06 above it a thousand steps later; the distance never closes. So this model's feed-forward picks are the mod map's and its attention picks are a per-token pick laid over the mod map, and it ends level with the pick learned from the start. What the round does not show: a pick freed later, a bonus that decays more slowly or never reaches nothing, or a pick freed in one bank only.
+
 ### The modern cells beside the classic architecture
 
 Each cell of the modern architecture that has three seeds at the long budget, beside the
@@ -538,6 +548,7 @@ where three seeds share a rate.
 | `32000/both-drawn-d3-modern` | both | drawn | 3 | 4 | 0 | 8 | 256 | 32000 | modern | 3,289,936 | 0.002 | 1.0030 | 0.0014 | 3 |
 | `32000/both-drawn-d4-modern` | both | drawn | 4 | 4 | 0 | 8 | 256 | 32000 | modern | 3,289,936 | 0.002 | 1.0011 | 0.0006 | 3 |
 | `32000/both-ends-modern` | both | ends | 0 | 4 | 0 | 8 | 256 | 32000 | modern | 3,289,936 | 0.002 | 1.0157 | 0.0019 | 3 |
+| `32000/both-freed` | both | freed | 0 | 4 | 0 | 8 | 256 | 32000 | classic | 3,394,952 | 0.002 | 1.0320 | 0.0047 | 4 |
 | `32000/both-frozen-picks` | both | frozen | 0 | 4 | 0 | 8 | 256 | 32000 | classic | 3,394,952 | 0.002 | 1.0683 | 0.0085 | 4 |
 | `32000/both` | both | fixed | 0 | 4 | 0 | 8 | 256 | 32000 | classic | 3,360,512 | 0.002 | 1.0134 | 0.0012 | 4 |
 | `32000/both-modern` | both | fixed | 0 | 4 | 0 | 8 | 256 | 32000 | modern | 3,289,936 | 0.002 | 1.0012 | 0.0029 | 4 |
@@ -564,6 +575,7 @@ where three seeds share a rate.
 | `8000/both-c1-r24` | both | fixed | 0 | 1 | 24 | 8 | 256 | 8000 | classic | 1,780,736 |  |  |  | 3 |
 | `8000/both-c2` | both | fixed | 0 | 2 | 0 | 8 | 256 | 8000 | classic | 1,783,040 | 0.001 | 1.1384 | 0.0073 | 5 |
 | `8000/both-c8` | both | fixed | 0 | 8 | 0 | 8 | 256 | 8000 | classic | 6,515,456 | 0.001 | 1.0768 | 0.0023 | 3 |
+| `8000/both-freed` | both | freed | 0 | 4 | 0 | 8 | 256 | 8000 | classic | 3,394,952 |  |  |  | 3 |
 | `8000/both-frozen-picks` | both | frozen | 0 | 4 | 0 | 8 | 256 | 8000 | classic | 3,394,952 |  |  |  | 3 |
 | `8000/both` | both | fixed | 0 | 4 | 0 | 8 | 256 | 8000 | classic | 3,360,512 | 0.001 | 1.1004 | 0.0049 | 5 |
 | `8000/both-modern` | both | fixed | 0 | 4 | 0 | 8 | 256 | 8000 | modern | 3,289,936 |  |  |  | 3 |
@@ -983,6 +995,28 @@ map's, so three quarters of its picks fall off the map by chance.
 | both-routed | attention | 1 | 0.81 | 1.00 0.92 0.71 0.93 0.82 0.71 0.68 0.72 | 1 of 8 | 0.15 0.40 0.32 0.12 |
 | both-routed | feed-forward | 2 | 0.81 | 1.00 0.90 0.74 0.84 0.58 0.81 0.75 0.86 | 1 of 8 | 0.37 0.15 0.25 0.24 |
 | both-routed | attention | 2 | 0.69 | 0.16 0.98 0.47 0.94 0.64 0.80 0.71 0.77 | 3 of 8 | 0.46 0.14 0.31 0.09 |
+| both-freed | feed-forward | 0 | 0.00 | 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 | 8 of 8 | 0.25 0.25 0.25 0.25 |
+| both-freed | attention | 0 | 0.29 | 0.00 1.00 0.41 0.17 0.00 0.00 0.45 0.30 | 7 of 8 | 0.43 0.24 0.14 0.19 |
+| both-freed | feed-forward | 1 | 0.00 | 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 | 8 of 8 | 0.25 0.25 0.25 0.25 |
+| both-freed | attention | 1 | 0.22 | 0.00 0.00 1.00 0.09 0.01 0.04 0.34 0.26 | 7 of 8 | 0.44 0.27 0.08 0.21 |
+| both-freed | feed-forward | 2 | 0.00 | 0.00 0.00 0.00 0.00 0.00 0.00 0.00 0.00 | 8 of 8 | 0.25 0.25 0.25 0.25 |
+| both-freed | attention | 2 | 0.43 | 0.00 0.00 0.97 0.66 0.00 0.47 0.32 1.00 | 5 of 8 | 0.33 0.44 0.19 0.04 |
+
+Round 12 trained `both-freed`. It ends at 1.0320, against 1.0134 for the mod map: above it
+at every seed, by 0.0189, 0.0143 and 0.0226. It ends level with the pick learned from the
+first step (1.0321): freed minus learned is -0.0005, -0.0057 and +0.0059 at the three
+seeds.
+
+The freed picks did leave the map, in one bank. The feed-forward routers reproduce the mod
+map: no validation pick is off it at two seeds, and 108 of 40 million at the third. The
+attention routers put 29%, 22% and 43% of picks off the map, while 7, 7 and 5 of the 8
+modules still pick their mod-map chunk most often. So the freed model's feed-forward
+picks are the mod map's, and its attention picks are a per-token pick over the mod map. The
+logged validation loss shows when the distance opens: up to the handover the freed model
+tracks the mod map (within 0.005 at step 8,000), a thousand steps into the handover it is
+0.03 to 0.06 above it, and it ends 0.014 to 0.022 above it; after step 9,000 the distance
+is never under 0.011 at any seed. These runs do not say why the handover costs that: the
+attention picks leaving the map and the decaying bonus arrive together.
 
 ## Reuse without a router, by number of chunks
 
@@ -1223,6 +1257,10 @@ Both experiments and the learning-rate sweep, from the run files.
 | both-ends-modern | 0 | 32,000 | 0.002 | 3,289,936 | 1.0167 | 3430 |
 | both-ends-modern | 1 | 32,000 | 0.002 | 3,289,936 | 1.0168 | 3544 |
 | both-ends-modern | 2 | 32,000 | 0.002 | 3,289,936 | 1.0135 | 3664 |
+| both-freed | 0 | 32,000 | 0.001 | 3,394,952 | 1.0348 | 5034 |
+| both-freed | 0 | 32,000 | 0.002 | 3,394,952 | 1.0311 | 4956 |
+| both-freed | 1 | 32,000 | 0.002 | 3,394,952 | 1.0279 | 4899 |
+| both-freed | 2 | 32,000 | 0.002 | 3,394,952 | 1.0371 | 4856 |
 | both-frozen-picks | 0 | 32,000 | 0.001 | 3,394,952 | 1.0643 | 3362 |
 | both-frozen-picks | 0 | 32,000 | 0.002 | 3,394,952 | 1.0594 | 3116 |
 | both-frozen-picks | 1 | 32,000 | 0.002 | 3,394,952 | 1.0763 | 3459 |
@@ -1343,6 +1381,9 @@ Both experiments and the learning-rate sweep, from the run files.
 | both-c8 | 0 | 8,000 | 0.001 | 6,515,456 | 1.0788 | 533 |
 | both-c8 | 1 | 8,000 | 0.001 | 6,515,456 | 1.0743 | 550 |
 | both-c8 | 2 | 8,000 | 0.001 | 6,515,456 | 1.0773 | 489 |
+| both-freed | 0 | 8,000 | 0.0005 | 3,394,952 | 1.1943 | 1216 |
+| both-freed | 0 | 8,000 | 0.001 | 3,394,952 | 1.1220 | 1270 |
+| both-freed | 0 | 8,000 | 0.002 | 3,394,952 | 1.1000 | 1228 |
 | both-frozen-picks | 0 | 8,000 | 0.0005 | 3,394,952 | 1.2182 | 753 |
 | both-frozen-picks | 0 | 8,000 | 0.001 | 3,394,952 | 1.1690 | 760 |
 | both-frozen-picks | 0 | 8,000 | 0.002 | 3,394,952 | 1.1475 | 749 |

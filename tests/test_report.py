@@ -205,6 +205,16 @@ def test_draws_of_one_cell_share_a_legend_entry_that_names_each_draw() -> None:
     assert len({mark.color for mark in found}) == 3
 
 
+def test_more_later_cells_than_colours_are_told_apart_by_shape() -> None:
+    cells = [modern({"modules": modules}) for modules in (1, 2, 4, 6, 16)] + [modern({"width": width}) for width in (96, 128, 160, 184, 192, 224)]
+    assert len(cells) > len(report.LATER_COLORS)
+    ledger = with_rows(*((cell, [1.0, 1.1, 1.2]) for cell in cells))
+    found = report.marks(ledger, report.later_cells(ledger, LONG_STEPS))
+    assert len(found) == len(cells) == len({(mark.color, mark.marker) for mark in found})
+    assert {mark.marker for mark in found[: len(report.LATER_COLORS)]} == {"*"}
+    assert len({report.later_style(index)[:2] for index in range(500)}) == 500
+
+
 def test_the_lead_cells_are_the_modern_ones_with_a_sweep_of_their_own() -> None:
     ledger = with_rows(
         (MOD, [1.0, 1.1, 1.2]),

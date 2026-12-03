@@ -138,7 +138,7 @@ def test_a_round_trains_what_the_comparison_lacks_and_records_what_changed(monke
 
     reported: list[bool] = []
     monkeypatch.setattr(subprocess, "run", fake)
-    monkeypatch.setattr(report, "main", lambda: reported.append(True))
+    monkeypatch.setattr(report, "main", lambda ledger: reported.append(True))
     monkeypatch.setattr("sys.argv", ["loop", "--gpu-hours", "12"])
     ledger(hypothesis("wanted", 1, (CORRECTED, TWO)), hypothesis("other", 2, (TWO, CORRECTED))).write()
     loop.main()
@@ -174,7 +174,7 @@ def test_a_comparison_that_cannot_finish_is_abandoned_and_the_next_round_moves_o
         return subprocess.CompletedProcess(command, 0)
 
     monkeypatch.setattr(subprocess, "run", fake)
-    monkeypatch.setattr(report, "main", lambda: None)
+    monkeypatch.setattr(report, "main", lambda ledger: None)
     monkeypatch.setattr("sys.argv", ["loop", "--gpu-hours", "12"])
     ledger(hypothesis("wanted", 1, (CORRECTED, TWO)), hypothesis("later", 2, (SHARED, TWO))).write()
     loop.main()
@@ -195,7 +195,7 @@ def test_a_sweep_that_runs_off_the_rate_grid_abandons_the_comparison(monkeypatch
         return subprocess.CompletedProcess(command, 0)
 
     monkeypatch.setattr(subprocess, "run", fake)
-    monkeypatch.setattr(report, "main", lambda: None)
+    monkeypatch.setattr(report, "main", lambda ledger: None)
     monkeypatch.setattr("sys.argv", ["loop", "--gpu-hours", "12"])
     full: Cell = {"shared": "both", "pick": "fixed", "chunks": 1, "rank": 24, "width": 256, STEPS: 32000}
     made = ledger(hypothesis("wanted", 1, (full, TWO)))
@@ -233,6 +233,39 @@ def test_a_round_refuses_a_cell_the_model_cannot_build_before_recording_it(monke
     assert Ledger.read().rounds == []
 
 
+def test_a_round_whose_report_fails_stays_unfinished_and_resumes_at_the_report(monkeypatch: pytest.MonkeyPatch) -> None:
+    trained: list[Plan] = []
+
+    def fake(command: list[str], check: bool, **_: Any) -> subprocess.CompletedProcess[str]:
+        if command[0] == "nvidia-smi":
+            return subprocess.CompletedProcess(command, 0, stdout="8000\n")
+        plan = Plan(command[3], int(command[5]), int(command[7]), float(command[9]))
+        trained.append(plan)
+        record(plan, 1.1 + abs(plan.peak_rate - 1e-3) + plan.seed / 100 + (plan.steps == 8000), seconds=1800.0)
+        return subprocess.CompletedProcess(command, 0)
+
+    def failing(ledger: Ledger) -> None:
+        raise ValueError("the chart cannot be drawn")
+
+    monkeypatch.setattr(subprocess, "run", fake)
+    monkeypatch.setattr(report, "main", failing)
+    monkeypatch.setattr("sys.argv", ["loop", "--gpu-hours", "12"])
+    ledger(hypothesis("wanted", 1, (CORRECTED, TWO)), hypothesis("next", 2, (SHARED, TWO))).write()
+    with pytest.raises(ValueError, match="chart"):
+        loop.main()
+    waiting = Ledger.read()
+    assert [entry["hypothesis"] for entry in waiting.rounds] == ["wanted"] and "reading" not in waiting.rounds[0]
+    runs = len(trained)
+    assert runs == 7
+    with pytest.raises(ValueError, match="chart"):
+        loop.main()
+    assert len(trained) == runs and [entry["hypothesis"] for entry in Ledger.read().rounds] == ["wanted"]
+    monkeypatch.setattr(report, "main", lambda ledger: None)
+    loop.main()
+    after = Ledger.read()
+    assert len(trained) == runs and [entry["hypothesis"] for entry in after.rounds] == ["wanted"] and "reading" in after.rounds[0]
+
+
 def test_an_unfinished_round_is_resumed_instead_of_chosen_again(monkeypatch: pytest.MonkeyPatch) -> None:
     def fake(command: list[str], check: bool, **_: Any) -> subprocess.CompletedProcess[str]:
         if command[0] == "nvidia-smi":
@@ -240,7 +273,7 @@ def test_an_unfinished_round_is_resumed_instead_of_chosen_again(monkeypatch: pyt
         raise KeyboardInterrupt
 
     monkeypatch.setattr(subprocess, "run", fake)
-    monkeypatch.setattr(report, "main", lambda: None)
+    monkeypatch.setattr(report, "main", lambda ledger: None)
     monkeypatch.setattr("sys.argv", ["loop", "--gpu-hours", "12"])
     made = ledger(hypothesis("wanted", 1, (CORRECTED, TWO)), hypothesis("first-now", 0, (SHARED, TWO)))
     made.hypotheses[1]["priority"] = 5
