@@ -662,6 +662,20 @@ tracks the mod map (within 0.005 at step 8,000), a thousand steps into the hando
 is never under 0.011 at any seed. These runs do not say why the handover costs that: the
 attention picks leaving the map and the decaying bonus arrive together.
 
+Round 13 trained `both-held`. It ends at 1.0346 at rate 0.001, against 1.0321 for the free
+per-token pick (above it by 0.0008, 0.0036 and 0.0030) and 1.0134 for the mod map (above it
+by 0.0202, 0.0236 and 0.0197). The bonus did not hold the assignment. The routers outvoted
+it on 59% to 62% of feed-forward picks and 57% to 74% of attention picks, and the mod-map
+chunk is the most common pick of 3, 4 and 4 of the 8 feed-forward modules and of 3 of the 8
+attention modules at every seed. It did move the picks: beside the free per-token pick's
+78% to 81% and 69% to 81% off the map, that is about 20 points nearer the map in the
+feed-forward bank and about 8 in the attention bank. The two hypotheses about the held
+pick are refuted by their rule, for a standing bonus of 2: against the mod map by a wide
+margin, and against the free pick narrowly (the mean difference of 0.0025 clears the larger
+seed spread by 0.00004 on the ledger's four-decimal losses, and would not on unrounded
+ones). The round is not a test of a per-token pick over an assignment kept even, because
+none was kept.
+
 ## Reuse without a router, by number of chunks
 
 The fixed map at 4 chunks is cycle sharing in the sense of Takase and Kiyono (2021, "Lessons

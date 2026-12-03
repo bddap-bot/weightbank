@@ -259,24 +259,26 @@
   {
    "id": "a-pick-held-to-an-even-assignment-closes-the-distance",
    "priority": 2,
-   "status": "open",
-   "statement": "A per-token pick loses to the mod map because its routers lean each module on too few chunks, not because mixing chunks token by token is worse as such: a per-token pick whose routers are kept leaning on the bank as evenly as the mod map spreads the modules ends below the free per-token pick. The pick value held is that pick: a per-token pick from the first step with a constant bonus of 2 on the score of the module's mod-map chunk (an untrained router then puts 71% of a module's picks on that chunk), kept at evaluation. The bonus is a standing lean and not a lock: the router can outvote it token by token, so the report gives how many modules' most common pick stayed the mod map's. Whether it reaches the mod map itself is the next hypothesis. A model whose picks never leave the mod map is the mod map, which already ends below the pick learned from the start, so the comparison counts only with the share of picks off the map the report gives beside it.",
+   "status": "refuted",
+   "statement": "A per-token pick loses to the mod map because its routers lean each module on too few chunks, not because mixing chunks token by token is worse as such: a per-token pick whose routers are kept leaning on the bank as evenly as the mod map spreads the modules ends below the free per-token pick. The pick value held is that pick: a per-token pick from the first step with a constant bonus of 2 on the score of the module's mod-map chunk (an untrained router then puts 71% of a module's picks on that chunk), kept at evaluation. The bonus is a standing lean and not a lock: the router can outvote it token by token, so the report gives how many modules' most common pick stayed the mod map's. Whether it reaches the mod map itself is the next hypothesis. A model whose picks never leave the mod map is the mod map, which already ends below the pick learned from the start, so the comparison counts only with the share of picks off the map the report gives beside it. The round that trained it found the bonus did not keep the routers there (the mod-map chunk stayed the most common pick of 3 or 4 of 8 modules), so this status speaks for a standing bonus of 2 and not for an assignment that is kept.",
    "settle": [
     {
      "lower": {"shared": "both", "pick": "held", "steps": 32000},
-     "higher": {"shared": "both", "pick": "routed", "steps": 32000}
+     "higher": {"shared": "both", "pick": "routed", "steps": 32000},
+     "differences": [0.0008, 0.0036, 0.003]
     }
    ]
   },
   {
    "id": "a-pick-held-to-an-even-assignment-beats-the-fixed-map",
    "priority": 2,
-   "status": "open",
-   "statement": "A per-token pick held near the mod map reaches a lower loss than the mod map over the same two banks at the same steps, its rate chosen by the same protocol.",
+   "status": "refuted",
+   "statement": "A per-token pick held near the mod map reaches a lower loss than the mod map over the same two banks at the same steps, its rate chosen by the same protocol. The round that trained it found the bonus did not keep the routers there (the mod-map chunk stayed the most common pick of 3 or 4 of 8 modules), so this status speaks for a standing bonus of 2 and not for an assignment that is kept.",
    "settle": [
     {
      "lower": {"shared": "both", "pick": "held", "steps": 32000},
-     "higher": {"shared": "both", "steps": 32000}
+     "higher": {"shared": "both", "steps": 32000},
+     "differences": [0.0202, 0.0236, 0.0197]
     }
    ]
   },
@@ -632,6 +634,33 @@
    "differences": [0.0189, 0.0143, 0.0226],
    "reading": "32000/both-freed reached 1.0320 nats per byte with 3,394,952 stored weights at rate 0.002; 32000/both reached 1.0134 with 3,360,512 at rate 0.002. Lower minus higher by seed: +0.0189, +0.0143, +0.0226. a-pick-freed-from-the-fixed-map-beats-the-fixed-map went from open to refuted.",
    "note": "In plain words: a per-token pick that starts as the mod map does not beat the mod map. The choices: the pick is freed after a quarter of training (the point the frozen and stopped diagnostics use), and it leaves the map by a bonus of 6 on the score of the module's mod-map chunk that falls in a straight line to nothing by half of training, so the last half trains, and the evaluation uses, the router alone. The freed model ends at 1.0320 against the mod map's 1.0134, above it at every seed by 0.0189, 0.0143 and 0.0226, and level with the pick learned from the first step (1.0321; freed minus learned by seed -0.0005, -0.0057, +0.0059, inside the freed model's seed spread, so that hypothesis stays open by the rule). How far the picks moved: in the feed-forward bank not at all (the router reproduces the mod map on every validation token at two seeds and on all but 108 of 40 million picks at the third); in the attention bank 29%, 22% and 43% of picks are off the map, and 7, 7 and 5 of the 8 modules still pick their mod-map chunk most often. The logged validation loss tracks the mod map's up to the handover and is 0.03 to 0.06 above it a thousand steps later; the distance never closes. So this model's feed-forward picks are the mod map's and its attention picks are a per-token pick laid over the mod map, and it ends level with the pick learned from the start. What the round does not show: a pick freed later, a bonus that decays more slowly or never reaches nothing, or a pick freed in one bank only."
+  },
+  {
+   "hypothesis": "a-pick-held-to-an-even-assignment-closes-the-distance",
+   "lower": {"shared": "both", "pick": "held", "steps": 32000},
+   "higher": {"shared": "both", "pick": "routed", "steps": 32000},
+   "budget_gpu_hours": 12.0,
+   "estimated_gpu_hours": 7.6,
+   "why": "a-pick-held-to-an-even-assignment-closes-the-distance (priority 2) is the highest-priority open hypothesis with an unfinished comparison that fits 12 GPU-hours; the cheapest is 32000/both-held against 32000/both-routed, estimated at 7.6 GPU-hours.",
+   "runs": [
+    "runs/32000/both-held-lr0.0005-s0.json",
+    "runs/32000/both-held-lr0.001-s0.json",
+    "runs/32000/both-held-lr0.001-s1.json",
+    "runs/32000/both-held-lr0.001-s2.json",
+    "runs/32000/both-held-lr0.002-s0.json",
+    "runs/8000/both-held-lr0.0005-s0.json",
+    "runs/8000/both-held-lr0.001-s0.json",
+    "runs/8000/both-held-lr0.002-s0.json"
+   ],
+   "rows": ["32000/both-held", "8000/both-held"],
+   "gpu_hours": 9.9,
+   "statuses": {
+    "a-pick-held-to-an-even-assignment-closes-the-distance": ["open", "refuted"],
+    "a-pick-held-to-an-even-assignment-beats-the-fixed-map": ["open", "refuted"]
+   },
+   "differences": [0.0008, 0.0036, 0.003],
+   "reading": "32000/both-held reached 1.0346 nats per byte with 3,394,952 stored weights at rate 0.001; 32000/both-routed reached 1.0321 with 3,394,952 at rate 0.002. Lower minus higher by seed: +0.0008, +0.0036, +0.0030. a-pick-held-to-an-even-assignment-closes-the-distance went from open to refuted; a-pick-held-to-an-even-assignment-beats-the-fixed-map went from open to refuted.",
+   "note": "In plain words: a standing bonus of 2 toward the mod map did not keep the routers on it, and the model ends 0.0025 above the free per-token pick, about one seed spread. The held pick reaches 1.0346 at rate 0.001 (1.0324, 1.0372, 1.0342), against 1.0321 for the free per-token pick (held minus free +0.0008, +0.0036, +0.0030) and 1.0134 for the mod map (held minus mod map +0.0202, +0.0236, +0.0197). The routers outvoted the bonus: 62%, 59% and 59% of feed-forward picks and 57%, 74% and 61% of attention picks are off the mod map, and the mod-map chunk is the most common pick of 3, 4 and 4 of the 8 modules in the feed-forward bank and 3 of 8 in the attention bank at every seed; the free per-token pick, whose chunk numbering nothing ties to the map, has 78% to 81% and 69% to 81% off it and 1 to 3 modules there, so the bonus moved feed-forward picks about 20 points toward the map and attention picks about 8. So the two hypotheses are refuted by the rule for the pick that was trained, a standing bonus of 2 (against the mod map by a wide margin; against the free pick the mean difference clears the larger seed spread by 0.00004 on the ledger's four-decimal losses and would not on unrounded ones), and the round does not test an assignment that is kept even: none was kept. What the round does not show: a pick whose assignment is kept by force, which the kept pick's hypotheses ask for."
   }
  ],
  "cells": [
@@ -983,6 +1012,50 @@
      "seed": 2,
      "loss": 1.0692,
      "seconds": 3198
+    }
+   ]
+  },
+  {
+   "cell": {"shared": "both", "pick": "held", "steps": 32000},
+   "stored_weights": 3394952,
+   "rate": 0.001,
+   "loss": 1.0346,
+   "seed_sd": 0.0024,
+   "runs": [
+    {
+     "file": "runs/32000/both-held-lr0.0005-s0.json",
+     "rate": 0.0005,
+     "seed": 0,
+     "loss": 1.058,
+     "seconds": 6193
+    },
+    {
+     "file": "runs/32000/both-held-lr0.001-s0.json",
+     "rate": 0.001,
+     "seed": 0,
+     "loss": 1.0324,
+     "seconds": 6000
+    },
+    {
+     "file": "runs/32000/both-held-lr0.001-s1.json",
+     "rate": 0.001,
+     "seed": 1,
+     "loss": 1.0372,
+     "seconds": 6174
+    },
+    {
+     "file": "runs/32000/both-held-lr0.001-s2.json",
+     "rate": 0.001,
+     "seed": 2,
+     "loss": 1.0342,
+     "seconds": 6421
+    },
+    {
+     "file": "runs/32000/both-held-lr0.002-s0.json",
+     "rate": 0.002,
+     "seed": 0,
+     "loss": 1.0395,
+     "seconds": 6055
     }
    ]
   },
@@ -1831,6 +1904,33 @@
      "seed": 0,
      "loss": 1.1475,
      "seconds": 749
+    }
+   ]
+  },
+  {
+   "cell": {"shared": "both", "pick": "held", "steps": 8000},
+   "stored_weights": 3394952,
+   "runs": [
+    {
+     "file": "runs/8000/both-held-lr0.0005-s0.json",
+     "rate": 0.0005,
+     "seed": 0,
+     "loss": 1.1893,
+     "seconds": 1574
+    },
+    {
+     "file": "runs/8000/both-held-lr0.001-s0.json",
+     "rate": 0.001,
+     "seed": 0,
+     "loss": 1.1325,
+     "seconds": 1526
+    },
+    {
+     "file": "runs/8000/both-held-lr0.002-s0.json",
+     "rate": 0.002,
+     "seed": 0,
+     "loss": 1.1247,
+     "seconds": 1545
     }
    ]
   },
