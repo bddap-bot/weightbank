@@ -618,9 +618,9 @@ pays for it. What stays open is whether the 0.019 is the price of that assignmen
 mixing chunks token by token as such. None of the runs above has a per-token pick laid
 over a good assignment. The next section builds two.
 
-### A pick laid over the mod map: freed and held
+### A pick laid over the mod map: freed, held and kept
 
-Two pick values put a per-token pick over the assignment known to be good, the mod map.
+Three pick values put a per-token pick over the assignment known to be good, the mod map.
 
 `freed` starts as the mod map. For the first quarter of training every module computes
 through its mod-map chunk and the routers are idle, so the chunks specialise under the map.
@@ -637,8 +637,21 @@ module's picks on its mod-map chunk. The bonus is a standing lean, not a lock: a
 router can outvote it token by token, and could learn to cancel it for a module outright,
 so the table below is what says whether the assignment stayed the mod map's.
 
-Both store what `both-routed` stores (the banks and the routers, 1.0% above the mod map)
-and choose their learning rate by the same protocol. How far the picks sit from the mod map
+`kept` holds the assignment by force, with no handover. It is a per-token pick from the
+first step whose bonus toward the module's mod-map chunk is set by a rule: it starts at
+nothing and after every training step moves by {{kept-gain}} times how far the share of the
+module's tokens whose top-scoring chunk is its mod-map chunk fell short of {{kept-share}}
+(up) or was over it (down), never below nothing. The rule watches the top-scoring chunk,
+the pick evaluation uses, and not the sampled one. A module whose router votes for the map
+anyway ends with no bonus; one whose router votes away is pushed back until {{kept-share}}
+of its top picks are on the map, and no further. The bonus each module ends with is used
+at evaluation and is the last column of the table. What it leaves open: a `kept` model
+that beats the free pick would show that some concentrated assignment helps, and no run
+here separates the mod map's from another.
+
+All three store what `both-routed` stores (the banks and the routers, 1.0% above the mod
+map; `kept` also one bonus per module per bank) and choose their learning rate by the same
+protocol. How far the picks sit from the mod map
 at the end of training, on validation text, is in the table below. A model whose picks
 never leave the map is the mod map and shows nothing about picking. The free per-token pick
 is listed for scale only: nothing ties its routers' numbering of the chunks to the mod

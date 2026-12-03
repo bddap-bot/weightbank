@@ -56,6 +56,7 @@ class Run:
     feed_forward: PickStats | None
     attention: PickStats | None
     curve: list[list[float]]
+    kept_bonus: list[list[float]] | None = None
 
     @staticmethod
     def read(path: Path) -> Run:
@@ -196,6 +197,11 @@ def step_once(
     return loss
 
 
+def kept_bonus(model: Transformer) -> list[list[float]] | None:
+    kept = [bank.kept.tolist() for bank in (model.feed_forward, model.attention) if bank.kept is not None]
+    return kept or None
+
+
 def step_at(
     model: Transformer, optimizer: torch.optim.AdamW, scaler: GradScaler, inputs: Tensor, targets: Tensor, step: int, plan: Plan
 ) -> Tensor:
@@ -265,6 +271,7 @@ def train(plan: Plan) -> Run:
         feed_forward=final.feed_forward,
         attention=final.attention,
         curve=curve,
+        kept_bonus=kept_bonus(model),
     )
 
 

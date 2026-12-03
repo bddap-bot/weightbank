@@ -122,7 +122,11 @@ not about banks a model is trained with.
   carrying a bonus of 6 that falls in a straight line to nothing by half of training, so the
   model that is evaluated is the router alone. `held` is a per-token pick from the first
   step whose score for the module's mod-map chunk carries a constant bonus of 2, which a
-  trained router can outvote.
+  trained router can outvote. `kept` sets that bonus by a rule: it starts at nothing
+  and after every training step moves by a tenth of how far the share of the module's
+  tokens whose top-scoring chunk is its mod-map chunk fell short of 60% (up) or was over
+  it (down), never below nothing, so most of each module's picks at evaluation stay on the
+  map however its router votes.
 - **Architectures.** `classic` is the model above, with a learned position table, layer
   norms and a GELU feed-forward. `modern` has rotary positions on queries and keys in place
   of the position table, root-mean-square norms, and a gated feed-forward (SiLU gate, hidden

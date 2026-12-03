@@ -14,7 +14,7 @@
   },
   {
    "name": "pick",
-   "meaning": "how a module gets its chunk: fixed is module i to chunk i mod N; ends gives the first module and the last a chunk of their own and cycles the modules between them through the rest; drawn is a map drawn at random before training and kept for the whole run (each module's chunk is drawn uniformly, and the modules are drawn again together until every chunk is used); routed is a per-token learned pick sampled with noise; argmax the same without noise; keys scores a learned key per chunk; frozen is routed until a quarter of training, then each module keeps its most common pick; stopped is routed with the router's weights held still after that quarter; freed is the mod map for a quarter of training, then a per-token pick whose score for the module's mod-map chunk carries a bonus of 6 that falls in a straight line to nothing by half of training, so the pick ends as the router alone; held is a per-token pick from the first step whose score for the module's mod-map chunk carries a constant bonus of 2, at evaluation too, which the router can outvote",
+   "meaning": "how a module gets its chunk: fixed is module i to chunk i mod N; ends gives the first module and the last a chunk of their own and cycles the modules between them through the rest; drawn is a map drawn at random before training and kept for the whole run (each module's chunk is drawn uniformly, and the modules are drawn again together until every chunk is used); routed is a per-token learned pick sampled with noise; argmax the same without noise; keys scores a learned key per chunk; frozen is routed until a quarter of training, then each module keeps its most common pick; stopped is routed with the router's weights held still after that quarter; freed is the mod map for a quarter of training, then a per-token pick whose score for the module's mod-map chunk carries a bonus of 6 that falls in a straight line to nothing by half of training, so the pick ends as the router alone; held is a per-token pick from the first step whose score for the module's mod-map chunk carries a constant bonus of 2, at evaluation too, which the router can outvote; kept is a per-token pick from the first step whose bonus toward the module's mod-map chunk is set by a rule instead of fixed: it starts at nothing and after every training step moves by a tenth of how far the share of the module's tokens whose top-scoring chunk is its mod-map chunk fell short of 60% (up) or was over it (down), never below nothing, so a module whose router votes away from the map is pushed back until 60% of its top picks are on it; the bonus each module ends with is used at evaluation",
    "default": "fixed",
    "values": [
     ["fixed", "fixed", "fixed map"],
@@ -26,7 +26,8 @@
     ["frozen", "frozen-picks", "picks frozen after a quarter of training"],
     ["stopped", "stopped-router", "router stopped after a quarter of training"],
     ["freed", "freed", "per-token pick freed from the fixed map"],
-    ["held", "held", "per-token pick leaning on the fixed map"]
+    ["held", "held", "per-token pick leaning on the fixed map"],
+    ["kept", "kept", "per-token pick kept mostly on the fixed map"]
    ]
   },
   {
@@ -283,10 +284,34 @@
    ]
   },
   {
+   "id": "a-pick-kept-on-the-fixed-map-beats-the-fixed-map",
+   "priority": 3,
+   "status": "open",
+   "statement": "A per-token pick whose assignment is kept the mod map's by force beats the mod map: the kept pick, whose bonus toward each module's mod-map chunk rises until 60% of the module's top-scoring picks are on it and falls back when more are, reaches a lower loss than the mod map over the same two banks at the same steps, its rate chosen by the same protocol. It has no handover (the freed pick's loss rose at its handover) and the rule answers a router that votes away (the held pick's routers outvoted a fixed bonus). It stores the routed model's weights, 1.0% above the mod map, and one bonus per module per bank beside them. The comparison counts only if the report's table shows the mod-map chunk as the most common pick of every module and a share of picks off the map above nothing; the table also gives the bonus each module ended with.",
+   "settle": [
+    {
+     "lower": {"shared": "both", "pick": "kept", "steps": 32000},
+     "higher": {"shared": "both", "steps": 32000}
+    }
+   ]
+  },
+  {
+   "id": "a-pick-kept-on-the-fixed-map-beats-a-pick-learned-from-the-start",
+   "priority": 3,
+   "status": "open",
+   "statement": "The per-token pick loses to the mod map because of the assignment its routers settle on, not because chunks are mixed token by token: the kept pick, which may mix chunks on up to 40% of a module's tokens over the mod map's assignment, ends below the free per-token pick. If it ends level with the free pick while the table shows every module's most common pick on the map and picks off it, the assignment is not what the 0.019 pays for. A win would not separate the mod map's assignment from any assignment that concentrates each module on one chunk; that would take the same rule over a drawn map.",
+   "settle": [
+    {
+     "lower": {"shared": "both", "pick": "kept", "steps": 32000},
+     "higher": {"shared": "both", "pick": "routed", "steps": 32000}
+    }
+   ]
+  },
+  {
    "id": "the-map-matters-more-with-more-modules",
    "priority": 7,
    "status": "open",
-   "statement": "With sixteen modules over the same four chunks, where a drawn map can differ from the mod map in more places than with eight, the mod map reaches a lower loss than a map drawn at random. Both cells store the weights of the eight-module shared model plus eight modules' norms, and compute twice as much per token. The loop prices the pair at 7.5 GPU-hours from the pace of eight modules; sixteen modules take about twice the time per step, so about 15.",
+   "statement": "With sixteen modules over the same four chunks, where a drawn map can differ from the mod map in more places than with eight, the mod map reaches a lower loss than a map drawn at random. Both cells store the weights of the eight-module shared model plus eight modules' norms, and compute twice as much per token. The loop prices the pair at 7.5 GPU-hours from the pace of eight modules; sixteen modules take about twice the time per step, so about 15. Five runs of the mod-map cell exist (its three short runs and two of its long sweep runs, 5.7 GPU-hours, at 0.23 seconds a step); the six that remain come to about 12.6 GPU-hours, over a 12-hour round.",
    "settle": [
     {
      "lower": {"shared": "both", "modules": 16, "steps": 32000, "architecture": "modern"},
@@ -1056,6 +1081,26 @@
      "seed": 0,
      "loss": 1.0395,
      "seconds": 6055
+    }
+   ]
+  },
+  {
+   "cell": {"shared": "both", "modules": 16, "steps": 32000, "architecture": "modern"},
+   "stored_weights": 3294032,
+   "runs": [
+    {
+     "file": "runs/32000/both-l16-modern-lr0.001-s0.json",
+     "rate": 0.001,
+     "seed": 0,
+     "loss": 0.9859,
+     "seconds": 7590
+    },
+    {
+     "file": "runs/32000/both-l16-modern-lr0.002-s0.json",
+     "rate": 0.002,
+     "seed": 0,
+     "loss": 0.9861,
+     "seconds": 7456
     }
    ]
   },
@@ -1931,6 +1976,33 @@
      "seed": 0,
      "loss": 1.1247,
      "seconds": 1545
+    }
+   ]
+  },
+  {
+   "cell": {"shared": "both", "modules": 16, "steps": 8000, "architecture": "modern"},
+   "stored_weights": 3294032,
+   "runs": [
+    {
+     "file": "runs/8000/both-l16-modern-lr0.0005-s0.json",
+     "rate": 0.0005,
+     "seed": 0,
+     "loss": 1.0668,
+     "seconds": 1903
+    },
+    {
+     "file": "runs/8000/both-l16-modern-lr0.001-s0.json",
+     "rate": 0.001,
+     "seed": 0,
+     "loss": 1.0508,
+     "seconds": 1866
+    },
+    {
+     "file": "runs/8000/both-l16-modern-lr0.002-s0.json",
+     "rate": 0.002,
+     "seed": 0,
+     "loss": 1.0466,
+     "seconds": 1771
     }
    ]
   },

@@ -238,6 +238,7 @@ def test_each_pick_builds_its_own_kind_of_bank() -> None:
         "stopped": Routed(4, settled=Settled.ROUTER),
         "freed": Routed(4, lean=Lean.FREED),
         "held": Routed(4, lean=Lean.HELD),
+        "kept": Routed(4, lean=Lean.KEPT),
     }
     drawn = {draw: model_config(ledger.cell({"shared": "ff", "pick": "drawn", "draw": draw})).feed_forward for draw in (1, 4)}
     assert drawn == {1: Fixed(4, Drawn(1)), 4: Fixed(4, Drawn(4))}

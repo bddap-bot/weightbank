@@ -42,7 +42,7 @@ from weightbank.configs import (
     rate_source,
 )
 from weightbank.ledger import ABANDONED, SEEDS, STEPS, Cell, Ledger, Row
-from weightbank.model import FREED_LEAN, HELD_LEAN, Fixed
+from weightbank.model import FREED_LEAN, HELD_LEAN, KEPT_GAIN, KEPT_SHARE, Fixed
 from weightbank.sweep import (
     FIRST_RATE,
     FIRST_STEPS,
@@ -72,7 +72,7 @@ NARROWER_LINE = "#52514e"
 SHALLOWER_LINE = "#a3a29c"
 FIXED_LINE = "#0b0b0b"
 PICKING = (*ROUTED, *ROUTER_VARIANTS)
-OVER_THE_MAP = ("routed", "freed", "held")
+OVER_THE_MAP = ("routed", "freed", "held", "kept")
 COMPARED = (*PICKING, *FIXED_MAP.values())
 COLORS = {
     "ff-routed": "#2a78d6",
@@ -588,7 +588,7 @@ def off_map_table(ledger: Ledger, steps: int) -> str:
         if row is None or row.losses is None:
             continue
         for run in runs_of(ledger, row):
-            for kind in ("feed_forward", "attention"):
+            for bank, kind in enumerate(("feed_forward", "attention")):
                 stats: PickStats | None = getattr(run, kind)
                 assert stats is not None
                 away = off_map(stats)
@@ -603,6 +603,7 @@ def off_map_table(ledger: Ledger, steps: int) -> str:
                         shares(away),
                         f"{at_home(stats)} of {len(stats.counts)}",
                         shares(usage),
+                        "" if run.kept_bonus is None else " ".join(f"{bonus:.1f}" for bonus in run.kept_bonus[bank]),
                     ]
                 )
     return table(
@@ -614,6 +615,7 @@ def off_map_table(ledger: Ledger, steps: int) -> str:
             "the same, per module",
             "modules whose most common pick is the mod map's",
             "share of all picks, per chunk",
+            "kept bonus at the end, per module",
         ],
         rows,
     ) if rows else "No per-token pick has three seeds at this budget."
@@ -1180,6 +1182,8 @@ def main(ledger: Ledger | None = None) -> None:
         "off-map": off_map_table(ledger, LONG_STEPS),
         "freed-lean": f"{FREED_LEAN:g}",
         "held-lean": f"{HELD_LEAN:g}",
+        "kept-share": f"{KEPT_SHARE:.0%}",
+        "kept-gain": f"{KEPT_GAIN:g}",
         "freed-off-map": f"{3 / (3 + math.exp(FREED_LEAN)):.1%}",
         "held-on-map": f"{math.exp(HELD_LEAN) / (3 + math.exp(HELD_LEAN)):.0%}",
         "runs": runs_table(ledger),

@@ -23,6 +23,8 @@ ROTARY_BASE = 10000.0
 SETTLE_PART = 4
 FREED_LEAN = 6.0
 HELD_LEAN = 2.0
+KEPT_SHARE = 0.6
+KEPT_GAIN = 0.1
 
 
 @dataclass(frozen=True)
@@ -76,6 +78,7 @@ class Lean(Enum):
     NOTHING = "nothing"
     HELD = "held"
     FREED = "freed"
+    KEPT = "kept"
 
 
 @dataclass(frozen=True)
@@ -88,6 +91,8 @@ class Routed:
 
     def lean_at(self, step: int, steps: int) -> float | None:
         if self.lean is Lean.NOTHING:
+            return 0.0
+        if self.lean is Lean.KEPT:
             return 0.0
         if self.lean is Lean.HELD:
             return HELD_LEAN
@@ -221,6 +226,7 @@ def attend(qkv: Tensor, rotary: bool = False) -> Tensor:
 class Picks:
     hard: Tensor
     confidence: Tensor
+    top: Tensor
 
     @property
     def chunk(self) -> Tensor:
@@ -229,13 +235,14 @@ class Picks:
 
 def pick(logits: Tensor, sample: bool, straight_through: bool) -> Picks:
     confidence = logits.detach().softmax(-1).amax(-1)
+    top = logits.argmax(-1)
     if sample:
-        return Picks(F.gumbel_softmax(logits, tau=1.0, hard=True), confidence)
-    hard = F.one_hot(logits.argmax(-1), logits.shape[-1]).float()
+        return Picks(F.gumbel_softmax(logits, tau=1.0, hard=True), confidence, top)
+    hard = F.one_hot(top, logits.shape[-1]).float()
     if straight_through:
         soft = logits.softmax(-1)
         hard = hard - soft.detach() + soft
-    return Picks(hard, confidence)
+    return Picks(hard, confidence, top)
 
 
 class Router(nn.Module):
@@ -246,9 +253,9 @@ class Router(nn.Module):
     def logits(self, x: Tensor, module: int) -> Tensor:
         raise NotImplementedError
 
-    def forward(self, x: Tensor, module: int, home: int = 0, lean: float = 0.0) -> Picks:
+    def forward(self, x: Tensor, module: int, home: int = 0, lean: float | Tensor = 0.0) -> Picks:
         logits = self.logits(x, module).float()
-        if lean:
+        if isinstance(lean, Tensor) or lean:
             logits = logits + lean * F.one_hot(torch.tensor(home, device=x.device), logits.shape[-1])
         return pick(logits, self.training and self.noise, self.training)
 
@@ -280,7 +287,7 @@ class KeyRouter(Router):
 def fixed(like: Tensor, chunk: int, chunks: int) -> Picks:
     hard = torch.zeros(*like.shape[:-1], chunks, device=like.device)
     hard[..., chunk] = 1.0
-    return Picks(hard, torch.ones(like.shape[:-1], device=like.device))
+    return Picks(hard, torch.ones(like.shape[:-1], device=like.device), hard.argmax(-1))
 
 
 def mix(chunks: Sequence[Callable[[Tensor], Tensor]], picks: Tensor, x: Tensor) -> Tensor:
@@ -318,6 +325,9 @@ class Bank(nn.Module, Generic[Stored]):
         self.map = sharing.map(config.modules) if isinstance(sharing, Fixed) else None
         self.home = Fixed(sharing.chunks).map(config.modules) if isinstance(sharing, Routed) else ()
         self.lean = sharing.lean_at(0, 0) if isinstance(sharing, Routed) else 0.0
+        self.kept: Tensor | None
+        keeps = isinstance(sharing, Routed) and sharing.lean is Lean.KEPT
+        self.register_buffer("kept", torch.zeros(config.modules) if keeps else None)
 
     def advance(self, step: int, steps: int) -> None:
         if isinstance(self.sharing, Routed):
@@ -336,13 +346,21 @@ class Bank(nn.Module, Generic[Stored]):
         elif self.sharing.settled is Settled.ROUTER:
             self.router.requires_grad_(False)
 
+    def keep(self, module: int, top: Tensor) -> None:
+        if self.kept is not None:
+            short = KEPT_SHARE - (top == self.home[module]).float().mean()
+            self.kept[module] = (self.kept[module] + KEPT_GAIN * short).clamp(min=0.0)
+
     def picks(self, x: Tensor, module: int) -> Picks | None:
         if self.settled_picks is not None:
             return fixed(x, self.settled_picks[module], len(self.chunks))
         if self.router is not None:
             if self.lean is None:
                 return fixed(x, self.home[module], len(self.chunks))
-            picks: Picks = self.router(x, module, self.home[module], self.lean)
+            home = self.home[module]
+            picks: Picks = self.router(x, module, home, self.lean if self.kept is None else self.kept[module].clone())
+            if self.training and torch.is_grad_enabled():
+                self.keep(module, picks.top)
             return picks
         if self.map is not None:
             return fixed(x, self.map[module], len(self.chunks))

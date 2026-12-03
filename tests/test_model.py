@@ -13,6 +13,8 @@ from weightbank.model import (
     CONTEXT,
     FREED_LEAN,
     HELD_LEAN,
+    KEPT_GAIN,
+    KEPT_SHARE,
     MODERN,
     SETTLE_PART,
     VOCAB,
@@ -614,6 +616,69 @@ def test_a_router_that_scores_another_chunk_above_the_lean_picks_it_and_learns()
     logits, _ = model(tokens())
     logits.square().mean().backward()
     assert router.score.bias.grad is not None and bool(router.score.bias.grad.any())
+
+
+def test_a_kept_bonus_moves_by_how_far_the_modules_top_picks_are_from_the_share_and_never_below_nothing() -> None:
+    model = small(Routed(2, lean=Lean.KEPT), Own())
+    bank = model.feed_forward
+    assert bank.kept is not None and bank.kept.tolist() == [0.0] * 4
+    on_chunk_one = torch.ones(10, dtype=torch.long)
+    bank.keep(2, on_chunk_one)
+    bank.keep(3, on_chunk_one)
+    assert bank.kept.tolist() == pytest.approx([0.0, 0.0, KEPT_GAIN * KEPT_SHARE, 0.0])
+    bank.keep(2, torch.tensor([0] * 8 + [1] * 2))
+    assert bank.kept[2].item() == pytest.approx(KEPT_GAIN * KEPT_SHARE + KEPT_GAIN * (KEPT_SHARE - 0.8))
+    for _ in range(20):
+        bank.keep(2, torch.zeros(10, dtype=torch.long))
+    assert bank.kept.tolist() == [0.0] * 4
+
+
+def test_a_kept_pick_is_pushed_back_until_its_top_picks_are_mostly_on_the_mod_map_in_both_banks() -> None:
+    torch.manual_seed(0)
+    model = small(Routed(2, lean=Lean.KEPT), Routed(2, lean=Lean.KEPT))
+    still(model)
+    batch = torch.randint(VOCAB, (4, 32))
+    for bank in (model.feed_forward, model.attention):
+        assert isinstance(bank.router, ScoreRouter) and bank.kept is not None
+        with torch.no_grad():
+            bank.router.score.bias[1] = 5.0
+    for _ in range(150):
+        logits, _ = model(batch)
+    logits.square().mean().backward()
+    for bank in (model.feed_forward, model.attention):
+        assert bank.kept is not None
+        assert bank.kept.tolist() == pytest.approx([5.0, 0.0, 5.0, 0.0], abs=2 * KEPT_GAIN)
+    assert train.kept_bonus(model) == [bank.kept.tolist() for bank in (model.feed_forward, model.attention) if bank.kept is not None]
+    assert "feed_forward.kept" in model.state_dict()
+    assert model.stored_weights() == small(Routed(2), Routed(2)).stored_weights()
+
+
+def test_a_kept_bonus_is_used_and_left_alone_outside_training() -> None:
+    torch.manual_seed(0)
+    model = small(Routed(2, lean=Lean.KEPT), Own())
+    still(model)
+    bank = model.feed_forward
+    assert isinstance(bank.router, ScoreRouter) and bank.kept is not None
+    with torch.no_grad():
+        bank.router.score.bias[1] = 5.0
+        bank.kept.copy_(torch.tensor([9.0, 0.0, 0.0, 0.0]))
+    before = bank.kept.clone()
+    with torch.no_grad():
+        model(tokens())
+    model.eval()
+    _, trace = model(tokens())
+    assert [picks.chunk.unique().tolist() for picks in trace.feed_forward] == [[0], [1], [1], [1]]
+    assert torch.equal(bank.kept, before)
+
+
+def test_only_a_kept_pick_carries_a_bonus_of_its_own() -> None:
+    model = small(Routed(4, lean=Lean.HELD), Routed(4))
+    assert model.feed_forward.kept is None and model.attention.kept is None and train.kept_bonus(model) is None
+    assert not any("kept" in key for key in model.state_dict())
+
+
+def test_a_run_file_from_before_the_kept_pick_still_reads() -> None:
+    assert train.Run.read(train.RUNS / "32000" / "both-routed-lr0.002-s0.json").kept_bonus is None
 
 
 def test_a_pick_with_no_lean_never_leans() -> None:

@@ -29,6 +29,7 @@ PICKS: dict[str, Callable[[int], Sharing]] = {
     "stopped": lambda chunks: Routed(chunks, settled=Settled.ROUTER),
     "freed": lambda chunks: Routed(chunks, lean=Lean.FREED),
     "held": lambda chunks: Routed(chunks, lean=Lean.HELD),
+    "kept": lambda chunks: Routed(chunks, lean=Lean.KEPT),
 }
 
 
