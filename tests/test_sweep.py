@@ -55,6 +55,17 @@ def test_a_run_file_reads_back_under_the_path_of_its_plan() -> None:
     assert plan.command == [ARM, "--seed", "2", "--steps", "32000", "--rate", "0.0005"]
 
 
+def test_a_held_out_score_reads_back_and_a_run_file_from_before_it_reads_back_without_one() -> None:
+    plan = SHORT[0]
+    record(plan, 1.25)
+    fields = json.loads(plan.path.read_text())
+    plan.path.write_text(json.dumps({**fields, "held_out_loss": 1.5}))
+    assert plan.read().held_out_loss == 1.5
+    del fields["held_out_loss"]
+    plan.path.write_text(json.dumps(fields))
+    assert plan.read().held_out_loss is None
+
+
 def test_every_grid_rate_survives_the_command_line_and_the_file_name() -> None:
     for rate in RATE_GRID:
         plan = Plan(ARM, 0, 8000, rate)

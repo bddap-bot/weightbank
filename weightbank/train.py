@@ -57,6 +57,7 @@ class Run:
     attention: PickStats | None
     curve: list[list[float]]
     kept_bonus: list[list[float]] | None = None
+    held_out_loss: float | None = None
 
     @staticmethod
     def read(path: Path) -> Run:
@@ -240,7 +241,7 @@ def train(plan: Plan) -> Run:
             if not math.isfinite(logged):
                 print(f"training loss {logged} at step {step + 1}: diverged", flush=True)
                 seconds = training_seconds(paces, step + 1)
-                return Run(name, seed, steps, plan.peak_rate, stored, math.inf, math.inf, seconds, None, None, curve)
+                return Run(name, seed, steps, plan.peak_rate, stored, math.inf, math.inf, seconds, None, None, curve, None, math.inf)
             validation = evaluate(model, corpus.validation, windows=LOG_WINDOWS).loss
             curve.append([step + 1, validation])
             print(
@@ -254,9 +255,10 @@ def train(plan: Plan) -> Run:
     seconds = training_seconds(paces, steps)
     final = evaluate(model, corpus.validation)
     sampled = evaluate(model, corpus.validation, sample_picks=True)
+    held_out = evaluate(model, corpus.held_out)
     print(
         f"final validation loss {final.loss:.4f} nats/byte "
-        f"({sampled.loss:.4f} with sampled picks), training {seconds:.0f}s",
+        f"({sampled.loss:.4f} with sampled picks, {held_out.loss:.4f} held out), training {seconds:.0f}s",
         flush=True,
     )
     return Run(
@@ -272,6 +274,7 @@ def train(plan: Plan) -> Run:
         attention=final.attention,
         curve=curve,
         kept_bonus=kept_bonus(model),
+        held_out_loss=held_out.loss,
     )
 
 

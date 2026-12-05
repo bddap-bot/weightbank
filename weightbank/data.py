@@ -22,6 +22,7 @@ VALIDATION_BYTES = 5_000_000
 class Corpus:
     train: Tensor
     validation: Tensor
+    held_out: Tensor
 
 
 def load(device: torch.device) -> Corpus:
@@ -37,6 +38,7 @@ def load(device: torch.device) -> Corpus:
     return Corpus(
         train=text[:TRAIN_BYTES],
         validation=text[TRAIN_BYTES : TRAIN_BYTES + VALIDATION_BYTES],
+        held_out=text[TRAIN_BYTES + VALIDATION_BYTES :],
     )
 
 

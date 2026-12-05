@@ -132,7 +132,8 @@ not about banks a model is trained with.
   of the position table, root-mean-square norms, and a gated feed-forward (SiLU gate, hidden
   width 8/3 of the model's, so a chunk stores the same weights to within 0.1%).
 - **Data.** [enwik8](https://mattmahoney.net/dc/textdata.html), the first 100 MB of an English
-  Wikipedia dump (text under CC BY-SA 3.0 / GFDL): 90 MB to train, the next 5 MB to validate.
+  Wikipedia dump (text under CC BY-SA 3.0 / GFDL): 90 MB to train, the next 5 MB to validate,
+  the last 5 MB held out.
 
 ## Run
 

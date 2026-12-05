@@ -212,12 +212,13 @@ def runs_table(ledger: Ledger) -> str:
             f"{run.peak_rate:g}",
             f"{run.stored_weights:,}",
             f"{run.validation_loss:.4f}",
+            "" if run.held_out_loss is None else f"{run.held_out_loss:.4f}",
             f"{run.training_seconds:.0f}",
         ]
         for run in (Run.read(RUNS.parent / row_run.file) for row in ledger.rows for row_run in row.runs)
     ]
     return table(
-        ["configuration", "seed", "steps", "learning rate", "stored weights", "final validation loss", "training seconds"],
+        ["configuration", "seed", "steps", "learning rate", "stored weights", "final validation loss", "held-out loss", "training seconds"],
         rows,
     )
 

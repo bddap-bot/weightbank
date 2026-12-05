@@ -483,13 +483,15 @@ by a similar amount. The feed-forward routed gap is of that size at both budgets
 - No configuration was trained under another optimizer: a check under Muon would need its own
   rate sweeps and long runs and was left out.
 - The validation split that scores every cell also chooses each cell's learning rate. The
-  last 5 MB of enwik8 are untouched and would make a final claim stronger; the runs keep
-  no weights, so scoring there means training the cells of that claim again.
+  last 5 MB of enwik8 choose nothing, and a run trained since that score was added also
+  records its loss there (the held-out column of the table of every run). Earlier runs
+  kept no weights and have no such score. Every comparison and every hypothesis status is
+  computed from validation loss; the held-out score is a check beside it.
 
 ## Setup
 
 - Data: enwik8, the first 100 MB of an English Wikipedia dump (text under CC BY-SA 3.0 and
-  GFDL). Bytes are the tokens (vocabulary 256). The first 90 MB train, the next 5 MB validate;
+  GFDL). Bytes are the tokens (vocabulary 256). The first 90 MB train, the next 5 MB validate and the last 5 MB are held out;
   validation loss is over all 19,531 non-overlapping 256-byte windows of that split.
 - Model: pre-norm decoder-only transformer, 8 modules, width 256, 4 heads, context 256,
   learned positions. A module is one layer: an attention step and a feed-forward step.
