@@ -249,6 +249,7 @@ three seeds at that rate.
 | width | hidden width | 96, 128, 160, 184, 192, 224, **256** | `plain-w96`, `plain-w128`, `plain-w160`, `plain-w184`, `plain-w192`, `plain-w224` |
 | steps | training budget in optimizer steps; the tag is the directory under runs/ | **8000**, 32000, 128000 | `8000`, `32000`, `128000` |
 | architecture | the transformer around the banks: classic is learned positions, layer norms and a GELU feed-forward; modern is rotary positions, root-mean-square norms and a gated feed-forward | **classic**, modern | `modern` |
+| start | how a fixed-map bank's training starts: scratch shares the chunks from the first step; fitted trains every module on weights of its own for the first half of the steps, then fits the bank to them and trains the shared model for the second half under the same rate schedule. The fit is from the weights alone: within each group of modules the mod map gives one chunk, the hidden units of every feed-forward step and the heads of every attention step are reordered to match the group's first module (the assignment with the largest summed inner product, a reordering that leaves what a module computes unchanged), and the chunk becomes the mean of the group, the least-squares fit of one chunk to it. The optimizer's running averages for a chunk carry on from the group's first module. The model evaluated, and the stored weights counted, are the shared model's; a run also records its validation loss right after the fit. It goes with the mod map only, with no correction | **scratch**, fitted | `fitted` |
 
 Adding an axis or a value is one edit to the ledger's `axes`. Names, the cells a hypothesis
 may name, the loop and the tables here follow from it; cells already tried sit at the new
@@ -275,20 +276,21 @@ hand in the ledger; statuses are computed.
 | 1 | halving-stored-weights-costs-loss-at-equal-compute | At equal compute in the modern architecture, halving the stored weights costs loss: the plain model of eight modules at width 256, which owns all eight chunks of each kind, reaches a lower loss than eight modules sharing four chunks through the fixed map. The two multiply by the same number of weights per token; the shared model stores 3,289,936 weights, 51% of the plain model's 6,444,192. Supported means sharing has a price at equal compute, and the differences are its size; refuted would mean the shared model reaches the lower loss with half the weights; open, that three seeds do not separate the two. | `32000/modern` below `32000/both-modern`: -0.0154, -0.0217, -0.0209 | **supported** |
 | 1 | a-pick-freed-from-the-fixed-map-beats-the-fixed-map | A per-token pick laid over a good assignment beats that assignment: the freed pick, which starts as the mod map and is let go once the chunks have specialised, reaches a lower loss than the mod map over the same two banks at the same steps, its rate chosen by the same protocol. The freed model stores the routers on top of the banks, 1.0% more weights. A pick that never leaves the map is the mod map, so the report says how far the freed picks moved off it. | `32000/both-freed` below `32000/both`: +0.0189, +0.0143, +0.0226 | **refuted** |
 | 1 | a-pick-freed-from-the-fixed-map-beats-a-pick-learned-from-the-start | A per-token pick that starts as the fixed map and is freed only once the chunks have specialised beats a pick learned from the first step. A chunk has to be something stable before choosing among chunks can mean anything. The pick value freed is that pick: every module computes through the mod map for the first quarter of training with the routers idle; from then on the routers pick per token, with a bonus of 6 on the score of the module's mod-map chunk (under 1% of sampled picks leave the map at that moment) that falls in a straight line to nothing by half of training. The second half trains the router alone, and that is the model evaluated. A model whose picks never leave the mod map is the mod map, which already ends below the pick learned from the start, so the comparison counts only with the share of picks off the map the report gives beside it. | `32000/both-freed` below `32000/both-routed`: -0.0005, -0.0057, +0.0059 | **open** |
+| 1 | compress-a-trained-model | A trained unshared model can be compressed into a shared bank and keep a lower loss than the same shared model trained from scratch. The start value fitted is the first cell that expresses it: every module trains on weights of its own for half of the steps, each chunk of the bank is then fitted to the modules the mod map gives it (hidden units and heads matched, then the mean), and the shared model trains for the other half. It ends as the model of the fixed map: the same stored weights, the same steps and the same rate protocol, so the comparison is against the mod map trained from scratch (1.0134). The second track's fit to a published model already found layers trained apart with almost nothing in common even with units matched, so the likelier outcome is refuted; each run records its loss right after the fit, which says whether what the unshared half learned was lost in the fit or the shared half was too short to recover it. Supported would mean a bank is better reached through an unshared model than trained shared from the start. | `32000/both-fitted` below `32000/both`: not run | **open** |
 | 2 | reuse-survives-the-modern-architecture | The gain from reuse survives the modern architecture: with rotary positions, root-mean-square norms and a gated feed-forward, eight modules reusing four chunks still beat the plain model of four modules. | `32000/both-modern` below `32000/plain-l4-modern`: -0.0425, -0.0422, -0.0326 | **supported** |
 | 2 | sharing-beats-a-narrowed-modern-model | In the modern architecture the shared model beats a plain model that keeps all eight modules and stores no fewer weights: eight modules reusing four chunks through the fixed map reach a lower loss than the plain model narrowed to width 184, the width nearest to the shared model's stored weights among multiples of 8, which stores 70,088 more weights (2.1%). | `32000/both-modern` below `32000/plain-w184-modern`: -0.0115, -0.0097, -0.0152 | **supported** |
 | 2 | the-mod-map-beats-a-map-drawn-at-random | Which module uses which chunk matters: in the modern architecture the mod map, where every chunk serves two modules four apart, reaches a lower loss than a fixed map drawn at random over the same four chunks. A drawn map uses every chunk, so it stores exactly the mod map's weights, and it trains at the mod map's learning rate. One comparison per drawn map: supported means every drawn map is worse, refuted that every one is better, and open that the maps do not all fall on one side by more than the spread of training seeds. | `32000/both-modern` below `32000/both-drawn-d1-modern`: -0.0210, -0.0175, -0.0203<br>`32000/both-modern` below `32000/both-drawn-d2-modern`: -0.0135, -0.0099, -0.0104<br>`32000/both-modern` below `32000/both-drawn-d3-modern`: -0.0051, +0.0030, -0.0033<br>`32000/both-modern` below `32000/both-drawn-d4-modern`: -0.0015, +0.0030, -0.0011 | **open** |
 | 2 | a-pick-held-to-an-even-assignment-closes-the-distance | A per-token pick loses to the mod map because its routers lean each module on too few chunks, not because mixing chunks token by token is worse as such: a per-token pick whose routers are kept leaning on the bank as evenly as the mod map spreads the modules ends below the free per-token pick. The pick value held is that pick: a per-token pick from the first step with a constant bonus of 2 on the score of the module's mod-map chunk (an untrained router then puts 71% of a module's picks on that chunk), kept at evaluation. The bonus is a standing lean and not a lock: the router can outvote it token by token, so the report gives how many modules' most common pick stayed the mod map's. Whether it reaches the mod map itself is the next hypothesis. A model whose picks never leave the mod map is the mod map, which already ends below the pick learned from the start, so the comparison counts only with the share of picks off the map the report gives beside it. The round that trained it found the bonus did not keep the routers there (the mod-map chunk stayed the most common pick of 3 or 4 of 8 modules), so this status speaks for a standing bonus of 2 and not for an assignment that is kept. | `32000/both-held` below `32000/both-routed`: +0.0008, +0.0036, +0.0030 | **refuted** |
 | 2 | a-pick-held-to-an-even-assignment-beats-the-fixed-map | A per-token pick held near the mod map reaches a lower loss than the mod map over the same two banks at the same steps, its rate chosen by the same protocol. The round that trained it found the bonus did not keep the routers there (the mod-map chunk stayed the most common pick of 3 or 4 of 8 modules), so this status speaks for a standing bonus of 2 and not for an assignment that is kept. | `32000/both-held` below `32000/both`: +0.0202, +0.0236, +0.0197 | **refuted** |
+| 2 | sharing-attention-alone-beats-a-narrowed-model | Sharing pays in the attention bank: eight modules of width 256 that share two attention chunks through the mod map and own their feed-forward weights reach a lower loss than the plain model of eight modules narrowed to width 224, which stores about 1.5% more. Read against the plain curve at equal stored weights, the fixed map over the attention bank alone (four chunks, 5,462,784 weights, 0.9877) is about 0.006 below it and the fixed map over the feed-forward bank alone (4,413,184 weights, 1.0044) is on it, so what fixed sharing buys over a narrower model appears to come from attention. This comparison takes the attention bank to half the chunks, where the stored weights meet a plain cell that has its runs. Supported would make it the design to offer: share attention, keep feed-forward, with no router. | `32000/attn-c2` below `32000/plain-w224`: not run | **open** |
 | 3 | picking-lock-in | A per-input pick loses to the fixed map because routers lock in early, near-random picks: with each module frozen to its router's most common pick after a quarter of training, the model still loses to the fixed map of module i to chunk i mod N. | `32000/both` below `32000/both-frozen-picks`: -0.0472, -0.0627, -0.0547 | **supported** |
 | 3 | picking-chase | A per-input pick loses because chunks and router chase each other: holding the router's weights still after a quarter of training beats letting it learn throughout. | `32000/both-stopped-router` below `32000/both-routed`: +0.0004, +0.0030, +0.0011 | **open** |
 | 3 | picking-worse-function | A per-input pick loses because mixing chunks token by token is a worse function than one chunk per module, even under a router that no longer moves: frozen picks beat a stopped router. | `32000/both-frozen-picks` below `32000/both-stopped-router`: +0.0274, +0.0397, +0.0369 | **refuted** |
 | 3 | a-pick-kept-on-the-fixed-map-beats-the-fixed-map | A per-token pick whose assignment is kept the mod map's by force beats the mod map: the kept pick, whose bonus toward each module's mod-map chunk rises until 60% of the module's top-scoring picks are on it and falls back when more are, reaches a lower loss than the mod map over the same two banks at the same steps, its rate chosen by the same protocol. It has no handover (the freed pick's loss rose at its handover) and the rule answers a router that votes away (the held pick's routers outvoted a fixed bonus). It stores the routed model's weights, 1.0% above the mod map, and one bonus per module per bank beside them. The comparison counts only if the report's table shows the mod-map chunk as the most common pick of every module and a share of picks off the map above nothing; the table also gives the bonus each module ended with. | `32000/both-kept` below `32000/both`: +0.0425, +0.0584, +0.0441 | **refuted** |
 | 3 | a-pick-kept-on-the-fixed-map-beats-a-pick-learned-from-the-start | The per-token pick loses to the mod map because of the assignment its routers settle on, not because chunks are mixed token by token: the kept pick, which may mix chunks on up to 40% of a module's tokens over the mod map's assignment, ends below the free per-token pick. If it ends level with the free pick while the table shows every module's most common pick on the map and picks off it, the assignment is not what the 0.019 pays for. A win would not separate the mod map's assignment from any assignment that concentrates each module on one chunk; that would take the same rule over a drawn map. The round that trained it met the condition (every module's most common pick on the map) at one seed of three, and the kept pick ended worse than the free pick, not level. | `32000/both-kept` below `32000/both-routed`: +0.0231, +0.0384, +0.0274 | **refuted** |
 | 4 | own-ends-beat-the-all-shared-map | At equal stored weights, giving the first and the last module chunks of their own and looping the modules between them beats sharing every chunk alike: with four chunks for eight modules in the modern architecture, the map 0 1 2 1 2 1 2 3 reaches a lower loss than the mod map 0 1 2 3 0 1 2 3, which stores the same weights. | `32000/both-ends-modern` below `32000/both-modern`: +0.0178, +0.0124, +0.0132 | **refuted** |
-| 5 | picking-too-few-steps | A per-input pick loses only because training is short: at 128,000 steps the routed model reaches a lower loss than the fixed map. | `128000/both-routed` below `128000/both`: not run | **open** |
-| 6 | compress-a-trained-model | A trained unshared model can be compressed into a shared bank and keep a lower loss than the same shared model trained from scratch. No cell expresses this yet: it needs an axis for how training starts. | no cell | **open** |
 | 7 | the-map-matters-more-with-more-modules | With sixteen modules over the same four chunks, where a drawn map can differ from the mod map in more places than with eight, the mod map reaches a lower loss than a map drawn at random. Both cells store the weights of the eight-module shared model plus eight modules' norms, and compute twice as much per token. The loop prices the pair at 7.5 GPU-hours from the pace of eight modules; sixteen modules take about twice the time per step, so about 15. Five runs of the mod-map cell exist (its three short runs and two of its long sweep runs, 5.7 GPU-hours, at 0.23 seconds a step); the six that remain come to about 12.6 GPU-hours, over a 12-hour round. | `32000/both-l16-modern` below `32000/both-drawn-d1-l16-modern`: not run | **open** |
+| 9 | picking-too-few-steps | A per-input pick loses only because training is short: at 128,000 steps the routed model reaches a lower loss than the fixed map. | `128000/both-routed` below `128000/both`: not run | **open** |
 | 9 | reuse-beats-fewer-modules | Eight modules reusing N chunks beat the plain model of N modules, which stores the same chunks and applies each once. | `32000/both-c1` below `32000/plain-l1`: -0.2580, -0.2593, -0.2622<br>`32000/both-c2` below `32000/plain-l2`: -0.0634, -0.0611, -0.0555<br>`32000/both` below `32000/plain-l4`: -0.0195, -0.0198, -0.0164 | **supported** |
 | 9 | routing-beats-the-fixed-map | A per-input pick over the two banks beats the fixed map over the same banks. | `32000/both-routed` below `32000/both`: +0.0194, +0.0200, +0.0167<br>`32000/both-routed-argmax` below `32000/both`: +0.0361, +0.0310, +0.0304<br>`32000/both-routed-keys` below `32000/both`: +0.0224, +0.0168, +0.0167 | **refuted** |
 
@@ -613,77 +615,77 @@ its comparison is unfinished.
 One row per cell and budget, from the run files; the rate, mean and seed spread are filled
 where three seeds share a rate.
 
-| cell | shared | pick | draw | chunks | rank | modules | width | steps | architecture | stored weights | learning rate | mean loss | seed sd | runs |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| `32000/attn` | attn | fixed | 0 | 4 | 0 | 8 | 256 | 32000 | classic | 5,462,784 | 0.002 | 0.9877 | 0.0003 | 5 |
-| `32000/attn-routed` | attn | routed | 0 | 4 | 0 | 8 | 256 | 32000 | classic | 5,480,004 | 0.002 | 1.0137 | 0.0032 | 4 |
-| `32000/both-c1` | both | fixed | 0 | 1 | 0 | 8 | 256 | 32000 | classic | 994,304 | 0.002 | 1.1177 | 0.0008 | 5 |
-| `32000/both-c1-r24` | both | fixed | 0 | 1 | 24 | 8 | 256 | 32000 | classic | 1,780,736 | 0.002 | 1.0649 | 0.0008 | 5 |
-| `32000/both-c2` | both | fixed | 0 | 2 | 0 | 8 | 256 | 32000 | classic | 1,783,040 | 0.001 | 1.0583 | 0.0039 | 5 |
-| `32000/both-c8` | both | fixed | 0 | 8 | 0 | 8 | 256 | 32000 | classic | 6,515,456 | 0.002 | 0.9841 | 0.0008 | 3 |
-| `32000/both-drawn-d1-modern` | both | drawn | 1 | 4 | 0 | 8 | 256 | 32000 | modern | 3,289,936 | 0.002 | 1.0208 | 0.0010 | 3 |
-| `32000/both-drawn-d2-modern` | both | drawn | 2 | 4 | 0 | 8 | 256 | 32000 | modern | 3,289,936 | 0.002 | 1.0125 | 0.0018 | 3 |
-| `32000/both-drawn-d3-modern` | both | drawn | 3 | 4 | 0 | 8 | 256 | 32000 | modern | 3,289,936 | 0.002 | 1.0030 | 0.0014 | 3 |
-| `32000/both-drawn-d4-modern` | both | drawn | 4 | 4 | 0 | 8 | 256 | 32000 | modern | 3,289,936 | 0.002 | 1.0011 | 0.0006 | 3 |
-| `32000/both-ends-modern` | both | ends | 0 | 4 | 0 | 8 | 256 | 32000 | modern | 3,289,936 | 0.002 | 1.0157 | 0.0019 | 3 |
-| `32000/both-freed` | both | freed | 0 | 4 | 0 | 8 | 256 | 32000 | classic | 3,394,952 | 0.002 | 1.0320 | 0.0047 | 4 |
-| `32000/both-frozen-picks` | both | frozen | 0 | 4 | 0 | 8 | 256 | 32000 | classic | 3,394,952 | 0.002 | 1.0683 | 0.0085 | 4 |
-| `32000/both-held` | both | held | 0 | 4 | 0 | 8 | 256 | 32000 | classic | 3,394,952 | 0.001 | 1.0346 | 0.0024 | 5 |
-| `32000/both-kept` | both | kept | 0 | 4 | 0 | 8 | 256 | 32000 | classic | 3,394,952 | 0.002 | 1.0618 | 0.0091 | 5 |
-| `32000/both-l16-modern` | both | fixed | 0 | 4 | 0 | 16 | 256 | 32000 | modern | 3,294,032 |  |  |  | 2 |
-| `32000/both` | both | fixed | 0 | 4 | 0 | 8 | 256 | 32000 | classic | 3,360,512 | 0.002 | 1.0134 | 0.0012 | 4 |
-| `32000/both-modern` | both | fixed | 0 | 4 | 0 | 8 | 256 | 32000 | modern | 3,289,936 | 0.002 | 1.0012 | 0.0029 | 4 |
-| `32000/both-routed-argmax` | both | argmax | 0 | 4 | 0 | 8 | 256 | 32000 | classic | 3,394,952 | 0.002 | 1.0459 | 0.0021 | 5 |
-| `32000/both-routed-keys` | both | keys | 0 | 4 | 0 | 8 | 256 | 32000 | classic | 3,398,016 | 0.002 | 1.0321 | 0.0022 | 5 |
-| `32000/both-routed` | both | routed | 0 | 4 | 0 | 8 | 256 | 32000 | classic | 3,394,952 | 0.002 | 1.0321 | 0.0013 | 5 |
-| `32000/both-stopped-router` | both | stopped | 0 | 4 | 0 | 8 | 256 | 32000 | classic | 3,394,952 | 0.002 | 1.0336 | 0.0026 | 5 |
-| `32000/ff` | ff | fixed | 0 | 4 | 0 | 8 | 256 | 32000 | classic | 4,413,184 | 0.002 | 1.0044 | 0.0009 | 5 |
-| `32000/ff-routed` | ff | routed | 0 | 4 | 0 | 8 | 256 | 32000 | classic | 4,430,404 | 0.002 | 1.0090 | 0.0014 | 4 |
-| `32000/full` | none | fixed | 0 | 4 | 0 | 8 | 256 | 32000 | classic | 6,515,456 | 0.002 | 0.9833 | 0.0012 | 5 |
-| `32000/modern` | none | fixed | 0 | 4 | 0 | 8 | 256 | 32000 | modern | 6,444,192 | 0.001 | 0.9819 | 0.0022 | 4 |
-| `32000/plain-l1` | none | fixed | 0 | 4 | 0 | 1 | 256 | 32000 | classic | 987,136 | 0.002 | 1.3775 | 0.0013 | 4 |
-| `32000/plain-l2` | none | fixed | 0 | 4 | 0 | 2 | 256 | 32000 | classic | 1,776,896 | 0.002 | 1.1183 | 0.0004 | 4 |
-| `32000/plain-l4` | none | fixed | 0 | 4 | 0 | 4 | 256 | 32000 | classic | 3,356,416 | 0.002 | 1.0320 | 0.0013 | 5 |
-| `32000/plain-l4-modern` | none | fixed | 0 | 4 | 0 | 4 | 256 | 32000 | modern | 3,287,888 | 0.001 | 1.0403 | 0.0069 | 5 |
-| `32000/plain-l6` | none | fixed | 0 | 4 | 0 | 6 | 256 | 32000 | classic | 4,935,936 | 0.002 | 1.0019 | 0.0022 | 5 |
-| `32000/plain-w128` | none | fixed | 0 | 4 | 0 | 8 | 128 | 32000 | classic | 1,684,992 | 0.004 | 1.0779 | 0.0060 | 6 |
-| `32000/plain-w160` | none | fixed | 0 | 4 | 0 | 8 | 160 | 32000 | classic | 2,597,696 | 0.004 | 1.0413 | 0.0017 | 6 |
-| `32000/plain-w184-modern` | none | fixed | 0 | 4 | 0 | 8 | 184 | 32000 | modern | 3,360,024 | 0.001 | 1.0133 | 0.0026 | 5 |
-| `32000/plain-w192` | none | fixed | 0 | 4 | 0 | 8 | 192 | 32000 | classic | 3,707,008 | 0.002 | 1.0138 | 0.0014 | 5 |
-| `32000/plain-w224` | none | fixed | 0 | 4 | 0 | 8 | 224 | 32000 | classic | 5,012,928 | 0.002 | 0.9980 | 0.0038 | 5 |
-| `32000/plain-w96` | none | fixed | 0 | 4 | 0 | 8 | 96 | 32000 | classic | 968,896 | 0.002 | 1.1598 | 0.0010 | 4 |
-| `8000/attn` | attn | fixed | 0 | 4 | 0 | 8 | 256 | 8000 | classic | 5,462,784 |  |  |  | 3 |
-| `8000/attn-routed` | attn | routed | 0 | 4 | 0 | 8 | 256 | 8000 | classic | 5,480,004 | 0.001 | 1.1146 | 0.0024 | 5 |
-| `8000/both-c1` | both | fixed | 0 | 1 | 0 | 8 | 256 | 8000 | classic | 994,304 | 0.001 | 1.2054 | 0.0056 | 5 |
-| `8000/both-c1-r24` | both | fixed | 0 | 1 | 24 | 8 | 256 | 8000 | classic | 1,780,736 |  |  |  | 3 |
-| `8000/both-c2` | both | fixed | 0 | 2 | 0 | 8 | 256 | 8000 | classic | 1,783,040 | 0.001 | 1.1384 | 0.0073 | 5 |
-| `8000/both-c8` | both | fixed | 0 | 8 | 0 | 8 | 256 | 8000 | classic | 6,515,456 | 0.001 | 1.0768 | 0.0023 | 3 |
-| `8000/both-freed` | both | freed | 0 | 4 | 0 | 8 | 256 | 8000 | classic | 3,394,952 |  |  |  | 3 |
-| `8000/both-frozen-picks` | both | frozen | 0 | 4 | 0 | 8 | 256 | 8000 | classic | 3,394,952 |  |  |  | 3 |
-| `8000/both-held` | both | held | 0 | 4 | 0 | 8 | 256 | 8000 | classic | 3,394,952 |  |  |  | 3 |
-| `8000/both-kept` | both | kept | 0 | 4 | 0 | 8 | 256 | 8000 | classic | 3,394,952 |  |  |  | 3 |
-| `8000/both-l16-modern` | both | fixed | 0 | 4 | 0 | 16 | 256 | 8000 | modern | 3,294,032 |  |  |  | 3 |
-| `8000/both` | both | fixed | 0 | 4 | 0 | 8 | 256 | 8000 | classic | 3,360,512 | 0.001 | 1.1004 | 0.0049 | 5 |
-| `8000/both-modern` | both | fixed | 0 | 4 | 0 | 8 | 256 | 8000 | modern | 3,289,936 |  |  |  | 3 |
-| `8000/both-routed-argmax` | both | argmax | 0 | 4 | 0 | 8 | 256 | 8000 | classic | 3,394,952 | 0.001 | 1.1581 | 0.0024 | 5 |
-| `8000/both-routed-keys` | both | keys | 0 | 4 | 0 | 8 | 256 | 8000 | classic | 3,398,016 | 0.001 | 1.1506 | 0.0088 | 5 |
-| `8000/both-routed` | both | routed | 0 | 4 | 0 | 8 | 256 | 8000 | classic | 3,394,952 | 0.001 | 1.1452 | 0.0042 | 5 |
-| `8000/both-stopped-router` | both | stopped | 0 | 4 | 0 | 8 | 256 | 8000 | classic | 3,394,952 |  |  |  | 3 |
-| `8000/ff` | ff | fixed | 0 | 4 | 0 | 8 | 256 | 8000 | classic | 4,413,184 |  |  |  | 3 |
-| `8000/ff-routed` | ff | routed | 0 | 4 | 0 | 8 | 256 | 8000 | classic | 4,430,404 | 0.001 | 1.0977 | 0.0048 | 5 |
-| `8000/full` | none | fixed | 0 | 4 | 0 | 8 | 256 | 8000 | classic | 6,515,456 | 0.001 | 1.0767 | 0.0021 | 5 |
-| `8000/modern` | none | fixed | 0 | 4 | 0 | 8 | 256 | 8000 | modern | 6,444,192 |  |  |  | 3 |
-| `8000/plain-l1` | none | fixed | 0 | 4 | 0 | 1 | 256 | 8000 | classic | 987,136 | 0.001 | 1.4265 | 0.0017 | 5 |
-| `8000/plain-l2` | none | fixed | 0 | 4 | 0 | 2 | 256 | 8000 | classic | 1,776,896 | 0.001 | 1.1775 | 0.0025 | 5 |
-| `8000/plain-l4` | none | fixed | 0 | 4 | 0 | 4 | 256 | 8000 | classic | 3,356,416 | 0.001 | 1.1158 | 0.0052 | 5 |
-| `8000/plain-l4-modern` | none | fixed | 0 | 4 | 0 | 4 | 256 | 8000 | modern | 3,287,888 |  |  |  | 3 |
-| `8000/plain-l6` | none | fixed | 0 | 4 | 0 | 6 | 256 | 8000 | classic | 4,935,936 | 0.001 | 1.0952 | 0.0080 | 5 |
-| `8000/plain-w128` | none | fixed | 0 | 4 | 0 | 8 | 128 | 8000 | classic | 1,684,992 | 0.001 | 1.1939 | 0.0067 | 5 |
-| `8000/plain-w160` | none | fixed | 0 | 4 | 0 | 8 | 160 | 8000 | classic | 2,597,696 | 0.001 | 1.1544 | 0.0043 | 5 |
-| `8000/plain-w184-modern` | none | fixed | 0 | 4 | 0 | 8 | 184 | 8000 | modern | 3,360,024 |  |  |  | 3 |
-| `8000/plain-w192` | none | fixed | 0 | 4 | 0 | 8 | 192 | 8000 | classic | 3,707,008 | 0.001 | 1.1177 | 0.0027 | 5 |
-| `8000/plain-w224` | none | fixed | 0 | 4 | 0 | 8 | 224 | 8000 | classic | 5,012,928 | 0.001 | 1.0974 | 0.0056 | 5 |
-| `8000/plain-w96` | none | fixed | 0 | 4 | 0 | 8 | 96 | 8000 | classic | 968,896 | 0.001 | 1.2616 | 0.0040 | 5 |
+| cell | shared | pick | draw | chunks | rank | modules | width | steps | architecture | start | stored weights | learning rate | mean loss | seed sd | runs |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| `32000/attn` | attn | fixed | 0 | 4 | 0 | 8 | 256 | 32000 | classic | scratch | 5,462,784 | 0.002 | 0.9877 | 0.0003 | 5 |
+| `32000/attn-routed` | attn | routed | 0 | 4 | 0 | 8 | 256 | 32000 | classic | scratch | 5,480,004 | 0.002 | 1.0137 | 0.0032 | 4 |
+| `32000/both-c1` | both | fixed | 0 | 1 | 0 | 8 | 256 | 32000 | classic | scratch | 994,304 | 0.002 | 1.1177 | 0.0008 | 5 |
+| `32000/both-c1-r24` | both | fixed | 0 | 1 | 24 | 8 | 256 | 32000 | classic | scratch | 1,780,736 | 0.002 | 1.0649 | 0.0008 | 5 |
+| `32000/both-c2` | both | fixed | 0 | 2 | 0 | 8 | 256 | 32000 | classic | scratch | 1,783,040 | 0.001 | 1.0583 | 0.0039 | 5 |
+| `32000/both-c8` | both | fixed | 0 | 8 | 0 | 8 | 256 | 32000 | classic | scratch | 6,515,456 | 0.002 | 0.9841 | 0.0008 | 3 |
+| `32000/both-drawn-d1-modern` | both | drawn | 1 | 4 | 0 | 8 | 256 | 32000 | modern | scratch | 3,289,936 | 0.002 | 1.0208 | 0.0010 | 3 |
+| `32000/both-drawn-d2-modern` | both | drawn | 2 | 4 | 0 | 8 | 256 | 32000 | modern | scratch | 3,289,936 | 0.002 | 1.0125 | 0.0018 | 3 |
+| `32000/both-drawn-d3-modern` | both | drawn | 3 | 4 | 0 | 8 | 256 | 32000 | modern | scratch | 3,289,936 | 0.002 | 1.0030 | 0.0014 | 3 |
+| `32000/both-drawn-d4-modern` | both | drawn | 4 | 4 | 0 | 8 | 256 | 32000 | modern | scratch | 3,289,936 | 0.002 | 1.0011 | 0.0006 | 3 |
+| `32000/both-ends-modern` | both | ends | 0 | 4 | 0 | 8 | 256 | 32000 | modern | scratch | 3,289,936 | 0.002 | 1.0157 | 0.0019 | 3 |
+| `32000/both-freed` | both | freed | 0 | 4 | 0 | 8 | 256 | 32000 | classic | scratch | 3,394,952 | 0.002 | 1.0320 | 0.0047 | 4 |
+| `32000/both-frozen-picks` | both | frozen | 0 | 4 | 0 | 8 | 256 | 32000 | classic | scratch | 3,394,952 | 0.002 | 1.0683 | 0.0085 | 4 |
+| `32000/both-held` | both | held | 0 | 4 | 0 | 8 | 256 | 32000 | classic | scratch | 3,394,952 | 0.001 | 1.0346 | 0.0024 | 5 |
+| `32000/both-kept` | both | kept | 0 | 4 | 0 | 8 | 256 | 32000 | classic | scratch | 3,394,952 | 0.002 | 1.0618 | 0.0091 | 5 |
+| `32000/both-l16-modern` | both | fixed | 0 | 4 | 0 | 16 | 256 | 32000 | modern | scratch | 3,294,032 |  |  |  | 2 |
+| `32000/both` | both | fixed | 0 | 4 | 0 | 8 | 256 | 32000 | classic | scratch | 3,360,512 | 0.002 | 1.0134 | 0.0012 | 4 |
+| `32000/both-modern` | both | fixed | 0 | 4 | 0 | 8 | 256 | 32000 | modern | scratch | 3,289,936 | 0.002 | 1.0012 | 0.0029 | 4 |
+| `32000/both-routed-argmax` | both | argmax | 0 | 4 | 0 | 8 | 256 | 32000 | classic | scratch | 3,394,952 | 0.002 | 1.0459 | 0.0021 | 5 |
+| `32000/both-routed-keys` | both | keys | 0 | 4 | 0 | 8 | 256 | 32000 | classic | scratch | 3,398,016 | 0.002 | 1.0321 | 0.0022 | 5 |
+| `32000/both-routed` | both | routed | 0 | 4 | 0 | 8 | 256 | 32000 | classic | scratch | 3,394,952 | 0.002 | 1.0321 | 0.0013 | 5 |
+| `32000/both-stopped-router` | both | stopped | 0 | 4 | 0 | 8 | 256 | 32000 | classic | scratch | 3,394,952 | 0.002 | 1.0336 | 0.0026 | 5 |
+| `32000/ff` | ff | fixed | 0 | 4 | 0 | 8 | 256 | 32000 | classic | scratch | 4,413,184 | 0.002 | 1.0044 | 0.0009 | 5 |
+| `32000/ff-routed` | ff | routed | 0 | 4 | 0 | 8 | 256 | 32000 | classic | scratch | 4,430,404 | 0.002 | 1.0090 | 0.0014 | 4 |
+| `32000/full` | none | fixed | 0 | 4 | 0 | 8 | 256 | 32000 | classic | scratch | 6,515,456 | 0.002 | 0.9833 | 0.0012 | 5 |
+| `32000/modern` | none | fixed | 0 | 4 | 0 | 8 | 256 | 32000 | modern | scratch | 6,444,192 | 0.001 | 0.9819 | 0.0022 | 4 |
+| `32000/plain-l1` | none | fixed | 0 | 4 | 0 | 1 | 256 | 32000 | classic | scratch | 987,136 | 0.002 | 1.3775 | 0.0013 | 4 |
+| `32000/plain-l2` | none | fixed | 0 | 4 | 0 | 2 | 256 | 32000 | classic | scratch | 1,776,896 | 0.002 | 1.1183 | 0.0004 | 4 |
+| `32000/plain-l4` | none | fixed | 0 | 4 | 0 | 4 | 256 | 32000 | classic | scratch | 3,356,416 | 0.002 | 1.0320 | 0.0013 | 5 |
+| `32000/plain-l4-modern` | none | fixed | 0 | 4 | 0 | 4 | 256 | 32000 | modern | scratch | 3,287,888 | 0.001 | 1.0403 | 0.0069 | 5 |
+| `32000/plain-l6` | none | fixed | 0 | 4 | 0 | 6 | 256 | 32000 | classic | scratch | 4,935,936 | 0.002 | 1.0019 | 0.0022 | 5 |
+| `32000/plain-w128` | none | fixed | 0 | 4 | 0 | 8 | 128 | 32000 | classic | scratch | 1,684,992 | 0.004 | 1.0779 | 0.0060 | 6 |
+| `32000/plain-w160` | none | fixed | 0 | 4 | 0 | 8 | 160 | 32000 | classic | scratch | 2,597,696 | 0.004 | 1.0413 | 0.0017 | 6 |
+| `32000/plain-w184-modern` | none | fixed | 0 | 4 | 0 | 8 | 184 | 32000 | modern | scratch | 3,360,024 | 0.001 | 1.0133 | 0.0026 | 5 |
+| `32000/plain-w192` | none | fixed | 0 | 4 | 0 | 8 | 192 | 32000 | classic | scratch | 3,707,008 | 0.002 | 1.0138 | 0.0014 | 5 |
+| `32000/plain-w224` | none | fixed | 0 | 4 | 0 | 8 | 224 | 32000 | classic | scratch | 5,012,928 | 0.002 | 0.9980 | 0.0038 | 5 |
+| `32000/plain-w96` | none | fixed | 0 | 4 | 0 | 8 | 96 | 32000 | classic | scratch | 968,896 | 0.002 | 1.1598 | 0.0010 | 4 |
+| `8000/attn` | attn | fixed | 0 | 4 | 0 | 8 | 256 | 8000 | classic | scratch | 5,462,784 |  |  |  | 3 |
+| `8000/attn-routed` | attn | routed | 0 | 4 | 0 | 8 | 256 | 8000 | classic | scratch | 5,480,004 | 0.001 | 1.1146 | 0.0024 | 5 |
+| `8000/both-c1` | both | fixed | 0 | 1 | 0 | 8 | 256 | 8000 | classic | scratch | 994,304 | 0.001 | 1.2054 | 0.0056 | 5 |
+| `8000/both-c1-r24` | both | fixed | 0 | 1 | 24 | 8 | 256 | 8000 | classic | scratch | 1,780,736 |  |  |  | 3 |
+| `8000/both-c2` | both | fixed | 0 | 2 | 0 | 8 | 256 | 8000 | classic | scratch | 1,783,040 | 0.001 | 1.1384 | 0.0073 | 5 |
+| `8000/both-c8` | both | fixed | 0 | 8 | 0 | 8 | 256 | 8000 | classic | scratch | 6,515,456 | 0.001 | 1.0768 | 0.0023 | 3 |
+| `8000/both-freed` | both | freed | 0 | 4 | 0 | 8 | 256 | 8000 | classic | scratch | 3,394,952 |  |  |  | 3 |
+| `8000/both-frozen-picks` | both | frozen | 0 | 4 | 0 | 8 | 256 | 8000 | classic | scratch | 3,394,952 |  |  |  | 3 |
+| `8000/both-held` | both | held | 0 | 4 | 0 | 8 | 256 | 8000 | classic | scratch | 3,394,952 |  |  |  | 3 |
+| `8000/both-kept` | both | kept | 0 | 4 | 0 | 8 | 256 | 8000 | classic | scratch | 3,394,952 |  |  |  | 3 |
+| `8000/both-l16-modern` | both | fixed | 0 | 4 | 0 | 16 | 256 | 8000 | modern | scratch | 3,294,032 |  |  |  | 3 |
+| `8000/both` | both | fixed | 0 | 4 | 0 | 8 | 256 | 8000 | classic | scratch | 3,360,512 | 0.001 | 1.1004 | 0.0049 | 5 |
+| `8000/both-modern` | both | fixed | 0 | 4 | 0 | 8 | 256 | 8000 | modern | scratch | 3,289,936 |  |  |  | 3 |
+| `8000/both-routed-argmax` | both | argmax | 0 | 4 | 0 | 8 | 256 | 8000 | classic | scratch | 3,394,952 | 0.001 | 1.1581 | 0.0024 | 5 |
+| `8000/both-routed-keys` | both | keys | 0 | 4 | 0 | 8 | 256 | 8000 | classic | scratch | 3,398,016 | 0.001 | 1.1506 | 0.0088 | 5 |
+| `8000/both-routed` | both | routed | 0 | 4 | 0 | 8 | 256 | 8000 | classic | scratch | 3,394,952 | 0.001 | 1.1452 | 0.0042 | 5 |
+| `8000/both-stopped-router` | both | stopped | 0 | 4 | 0 | 8 | 256 | 8000 | classic | scratch | 3,394,952 |  |  |  | 3 |
+| `8000/ff` | ff | fixed | 0 | 4 | 0 | 8 | 256 | 8000 | classic | scratch | 4,413,184 |  |  |  | 3 |
+| `8000/ff-routed` | ff | routed | 0 | 4 | 0 | 8 | 256 | 8000 | classic | scratch | 4,430,404 | 0.001 | 1.0977 | 0.0048 | 5 |
+| `8000/full` | none | fixed | 0 | 4 | 0 | 8 | 256 | 8000 | classic | scratch | 6,515,456 | 0.001 | 1.0767 | 0.0021 | 5 |
+| `8000/modern` | none | fixed | 0 | 4 | 0 | 8 | 256 | 8000 | modern | scratch | 6,444,192 |  |  |  | 3 |
+| `8000/plain-l1` | none | fixed | 0 | 4 | 0 | 1 | 256 | 8000 | classic | scratch | 987,136 | 0.001 | 1.4265 | 0.0017 | 5 |
+| `8000/plain-l2` | none | fixed | 0 | 4 | 0 | 2 | 256 | 8000 | classic | scratch | 1,776,896 | 0.001 | 1.1775 | 0.0025 | 5 |
+| `8000/plain-l4` | none | fixed | 0 | 4 | 0 | 4 | 256 | 8000 | classic | scratch | 3,356,416 | 0.001 | 1.1158 | 0.0052 | 5 |
+| `8000/plain-l4-modern` | none | fixed | 0 | 4 | 0 | 4 | 256 | 8000 | modern | scratch | 3,287,888 |  |  |  | 3 |
+| `8000/plain-l6` | none | fixed | 0 | 4 | 0 | 6 | 256 | 8000 | classic | scratch | 4,935,936 | 0.001 | 1.0952 | 0.0080 | 5 |
+| `8000/plain-w128` | none | fixed | 0 | 4 | 0 | 8 | 128 | 8000 | classic | scratch | 1,684,992 | 0.001 | 1.1939 | 0.0067 | 5 |
+| `8000/plain-w160` | none | fixed | 0 | 4 | 0 | 8 | 160 | 8000 | classic | scratch | 2,597,696 | 0.001 | 1.1544 | 0.0043 | 5 |
+| `8000/plain-w184-modern` | none | fixed | 0 | 4 | 0 | 8 | 184 | 8000 | modern | scratch | 3,360,024 |  |  |  | 3 |
+| `8000/plain-w192` | none | fixed | 0 | 4 | 0 | 8 | 192 | 8000 | classic | scratch | 3,707,008 | 0.001 | 1.1177 | 0.0027 | 5 |
+| `8000/plain-w224` | none | fixed | 0 | 4 | 0 | 8 | 224 | 8000 | classic | scratch | 5,012,928 | 0.001 | 1.0974 | 0.0056 | 5 |
+| `8000/plain-w96` | none | fixed | 0 | 4 | 0 | 8 | 96 | 8000 | classic | scratch | 968,896 | 0.001 | 1.2616 | 0.0040 | 5 |
 
 ## The gaps at both budgets
 

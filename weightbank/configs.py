@@ -13,11 +13,13 @@ PICK = "pick"
 CHUNKS = "chunks"
 DRAW = "draw"
 DRAWN = "drawn"
+START = "start"
+FITTED = "fitted"
 ENDS = "ends"
 RANK = "rank"
 ARCHITECTURE = "architecture"
 SHARING_AXES = (SHARED, PICK, CHUNKS)
-BANK_AXES = (*SHARING_AXES, DRAW)
+BANK_AXES = (*SHARING_AXES, DRAW, START)
 KINDS = {"none": (), "ff": ("feed_forward",), "attn": ("attention",), "both": ("feed_forward", "attention")}
 PICKS: dict[str, Callable[[int], Sharing]] = {
     "fixed": Fixed,
@@ -33,24 +35,33 @@ PICKS: dict[str, Callable[[int], Sharing]] = {
 }
 
 
-def sharing(pick: str, chunks: int, draw: int) -> Sharing | None:
+def sharing(pick: str, chunks: int, draw: int, start: str) -> Sharing | None:
+    if start == FITTED:
+        return Fixed(chunks, fitted=True)
     if pick == DRAWN:
         return Fixed(chunks, Drawn(draw))
     return PICKS[pick](chunks) if pick in PICKS else None
 
 
 def model_config(cell: Cell) -> ModelConfig:
-    shared, pick, chunks, draw = (cell[axis] for axis in BANK_AXES)
+    shared, pick, chunks, draw, start = (cell[axis] for axis in BANK_AXES)
     assert isinstance(shared, str) and isinstance(pick, str) and isinstance(chunks, int) and isinstance(draw, int)
-    if shared == "none" and any(cell[axis] != LEDGER.axis(axis).default for axis in (PICK, CHUNKS, RANK, DRAW)):
-        raise ValueError(f"{LEDGER.name(cell)}: with nothing shared, {PICK}, {CHUNKS}, {RANK} and {DRAW} stay at their defaults")
+    assert isinstance(start, str)
+    if shared == "none" and any(cell[axis] != LEDGER.axis(axis).default for axis in (PICK, CHUNKS, RANK, DRAW, START)):
+        raise ValueError(
+            f"{LEDGER.name(cell)}: with nothing shared, {PICK}, {CHUNKS}, {RANK}, {DRAW} and {START} stay at their defaults"
+        )
+    modules = cell["modules"]
+    assert isinstance(modules, int)
+    if start == FITTED and (pick != "fixed" or cell[RANK] or chunks > modules):
+        raise ValueError(f"{LEDGER.name(cell)}: a {FITTED} {START} goes with the mod map of no more chunks than modules and no correction")
     if (pick == DRAWN) != (draw != LEDGER.axis(DRAW).default):
         raise ValueError(f"{LEDGER.name(cell)}: a {DRAW} goes with the {PICK} {DRAWN!r} and with no other")
     settings: dict[str, Any] = {axis: value for axis, value in cell.items() if axis not in (*BANK_AXES, STEPS)}
     unknown = settings.keys() - {field.name for field in fields(ModelConfig)}
     if unknown:
         raise ValueError(f"the model has no setting for the axes {sorted(unknown)}")
-    bank = sharing(pick, chunks, draw)
+    bank = sharing(pick, chunks, draw, start)
     if shared not in KINDS or bank is None:
         raise ValueError(f"the model cannot build {SHARED} {shared!r} with {PICK} {pick!r}")
     settings.update({kind: bank for kind in KINDS[shared]})

@@ -10,6 +10,7 @@ from typing import Generic, TypeVar
 
 import torch
 import torch.nn.functional as F
+from scipy.optimize import linear_sum_assignment
 from torch import Tensor, nn
 
 HEADS = 4
@@ -21,6 +22,7 @@ MODERN = "modern"
 ARCHITECTURES = (CLASSIC, MODERN)
 ROTARY_BASE = 10000.0
 SETTLE_PART = 4
+FIT_PART = 2
 FREED_LEAN = 6.0
 HELD_LEAN = 2.0
 KEPT_SHARE = 0.6
@@ -50,6 +52,7 @@ class Drawn:
 class Fixed:
     chunks: int
     layout: Layout | Drawn = Layout.MOD
+    fitted: bool = False
 
     def map(self, modules: int) -> tuple[int, ...]:
         if self.layout is Layout.MOD:
@@ -167,6 +170,18 @@ class Chunk(nn.Module):
     def maps(self) -> tuple[nn.Linear, nn.Linear]:
         raise NotImplementedError
 
+    def units(self) -> Tensor:
+        raise NotImplementedError
+
+    def reordered(self, order: Tensor) -> dict[str, Tensor]:
+        raise NotImplementedError
+
+    def matched(self, reference: Chunk) -> dict[str, Tensor]:
+        if self is reference:
+            return dict(self.named_parameters())
+        _, order = linear_sum_assignment((reference.units() @ self.units().T).detach().float().cpu().numpy(), maximize=True)
+        return self.reordered(torch.from_numpy(order).to(self.units().device))
+
 
 class FeedForward(Chunk):
     def __init__(self, config: ModelConfig) -> None:
@@ -178,6 +193,20 @@ class FeedForward(Chunk):
 
     def maps(self) -> tuple[nn.Linear, nn.Linear]:
         return self.up, self.down
+
+    def units(self) -> Tensor:
+        hidden = self.down.in_features
+        up = torch.cat([self.up.weight, self.up.bias[:, None]], dim=1).view(-1, hidden, self.up.in_features + 1)
+        return torch.cat([*up, self.down.weight.T], dim=1)
+
+    def reordered(self, order: Tensor) -> dict[str, Tensor]:
+        rows = torch.cat([order + start for start in range(0, self.up.out_features, self.down.in_features)])
+        return {
+            "up.weight": self.up.weight[rows],
+            "up.bias": self.up.bias[rows],
+            "down.weight": self.down.weight[:, order],
+            "down.bias": self.down.bias,
+        }
 
     def forward(self, x: Tensor, correction: Correction | None = None) -> Tensor:
         hidden: Tensor = self.up(x)
@@ -202,6 +231,22 @@ class AttentionWeights(Chunk):
 
     def maps(self) -> tuple[nn.Linear, nn.Linear]:
         return self.qkv, self.down
+
+    def units(self) -> Tensor:
+        qkv = torch.cat([self.qkv.weight, self.qkv.bias[:, None]], dim=1).view(3, HEADS, -1)
+        return torch.cat([*qkv, self.down.weight.T.reshape(HEADS, -1)], dim=1)
+
+    def reordered(self, order: Tensor) -> dict[str, Tensor]:
+        width = self.down.in_features
+        head = torch.arange(width // HEADS, device=order.device)
+        columns = (order[:, None] * len(head) + head).flatten()
+        rows = torch.cat([columns + start for start in (0, width, 2 * width)])
+        return {
+            "qkv.weight": self.qkv.weight[rows],
+            "qkv.bias": self.qkv.bias[rows],
+            "down.weight": self.down.weight[:, columns],
+            "down.bias": self.down.bias,
+        }
 
 
 def rotate(x: Tensor) -> Tensor:
@@ -310,7 +355,8 @@ class Bank(nn.Module, Generic[Stored]):
     def __init__(self, config: ModelConfig, sharing: Sharing, chunk: Callable[[ModelConfig], Stored]) -> None:
         super().__init__()
         self.sharing = sharing
-        count = config.modules if isinstance(sharing, Own) else sharing.chunks
+        self.unfitted = isinstance(sharing, Fixed) and sharing.fitted
+        count = config.modules if isinstance(sharing, Own) or self.unfitted else sharing.chunks
         self.chunks = tuple(chunk(config) for _ in range(count))
         self.registered = nn.ModuleList(self.chunks)
         self.router: Router | None = None
@@ -332,6 +378,29 @@ class Bank(nn.Module, Generic[Stored]):
     def advance(self, step: int, steps: int) -> None:
         if isinstance(self.sharing, Routed):
             self.lean = self.sharing.lean_at(step, steps)
+        if self.unfitted and steps and step >= steps // FIT_PART:
+            self.fit()
+
+    def spare_weights(self) -> int:
+        if not self.unfitted or isinstance(self.sharing, Own):
+            return 0
+        return sum(parameter.numel() for chunk in self.chunks[self.sharing.chunks :] for parameter in chunk.parameters())
+
+    @torch.no_grad()
+    def fit(self) -> None:
+        assert isinstance(self.sharing, Fixed) and self.map is not None
+        kept = self.chunks[: self.sharing.chunks]
+        means = []
+        for index, stored in enumerate(kept):
+            members = [own for own, chunk in zip(self.chunks, self.map) if chunk == index]
+            matched = [member.matched(members[0]) for member in members]
+            means.append({name: torch.stack([member[name] for member in matched]).mean(0) for name in matched[0]})
+        for stored, mean in zip(kept, means):
+            for name, parameter in stored.named_parameters():
+                parameter.copy_(mean[name])
+        self.chunks = kept
+        self.registered = nn.ModuleList(kept)
+        self.unfitted = False
 
     def correction(self, module: int) -> Correction | None:
         return None if self.corrections is None else self.corrections[module]
@@ -362,7 +431,7 @@ class Bank(nn.Module, Generic[Stored]):
             if self.training and torch.is_grad_enabled():
                 self.keep(module, picks.top)
             return picks
-        if self.map is not None:
+        if self.map is not None and not self.unfitted:
             return fixed(x, self.map[module], len(self.chunks))
         return None
 
@@ -394,8 +463,12 @@ class Transformer(nn.Module):
         for bank in (self.attention, self.feed_forward):
             bank.advance(step, steps)
 
+    def unfitted(self) -> bool:
+        return self.attention.unfitted or self.feed_forward.unfitted
+
     def stored_weights(self) -> int:
-        return sum(parameter.numel() for parameter in self.parameters())
+        spare = self.attention.spare_weights() + self.feed_forward.spare_weights()
+        return sum(parameter.numel() for parameter in self.parameters()) - spare
 
     def _attention(self, x: Tensor, module: int, trace: list[Picks]) -> Tensor:
         bank = self.attention

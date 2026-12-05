@@ -96,6 +96,15 @@
    "meaning": "the transformer around the banks: classic is learned positions, layer norms and a GELU feed-forward; modern is rotary positions, root-mean-square norms and a gated feed-forward",
    "default": "classic",
    "values": [["classic", "classic", "classic architecture"], ["modern", "modern", "modern architecture"]]
+  },
+  {
+   "name": "start",
+   "meaning": "how a fixed-map bank's training starts: scratch shares the chunks from the first step; fitted trains every module on weights of its own for the first half of the steps, then fits the bank to them and trains the shared model for the second half under the same rate schedule. The fit is from the weights alone: within each group of modules the mod map gives one chunk, the hidden units of every feed-forward step and the heads of every attention step are reordered to match the group's first module (the assignment with the largest summed inner product, a reordering that leaves what a module computes unchanged), and the chunk becomes the mean of the group, the least-squares fit of one chunk to it. The optimizer's running averages for a chunk carry on from the group's first module. The model evaluated, and the stored weights counted, are the shared model's; a run also records its validation loss right after the fit. It goes with the mod map only, with no correction",
+   "default": "scratch",
+   "values": [
+    ["scratch", "scratch", "shared from the first step"],
+    ["fitted", "fitted", "bank fitted to its own unshared modules halfway through training"]
+   ]
   }
  ],
  "hypotheses": [
@@ -356,7 +365,7 @@
   },
   {
    "id": "picking-too-few-steps",
-   "priority": 5,
+   "priority": 9,
    "status": "open",
    "statement": "A per-input pick loses only because training is short: at 128,000 steps the routed model reaches a lower loss than the fixed map.",
    "settle": [
@@ -368,10 +377,15 @@
   },
   {
    "id": "compress-a-trained-model",
-   "priority": 6,
+   "priority": 1,
    "status": "open",
-   "statement": "A trained unshared model can be compressed into a shared bank and keep a lower loss than the same shared model trained from scratch. No cell expresses this yet: it needs an axis for how training starts.",
-   "settle": []
+   "statement": "A trained unshared model can be compressed into a shared bank and keep a lower loss than the same shared model trained from scratch. The start value fitted is the first cell that expresses it: every module trains on weights of its own for half of the steps, each chunk of the bank is then fitted to the modules the mod map gives it (hidden units and heads matched, then the mean), and the shared model trains for the other half. It ends as the model of the fixed map: the same stored weights, the same steps and the same rate protocol, so the comparison is against the mod map trained from scratch (1.0134). The second track's fit to a published model already found layers trained apart with almost nothing in common even with units matched, so the likelier outcome is refuted; each run records its loss right after the fit, which says whether what the unshared half learned was lost in the fit or the shared half was too short to recover it. Supported would mean a bank is better reached through an unshared model than trained shared from the start.",
+   "settle": [
+    {
+     "lower": {"shared": "both", "steps": 32000, "start": "fitted"},
+     "higher": {"shared": "both", "steps": 32000}
+    }
+   ]
   },
   {
    "id": "reuse-beats-fewer-modules",
@@ -417,6 +431,15 @@
      "higher": {"shared": "both", "steps": 32000},
      "differences": [0.0224, 0.0168, 0.0167]
     }
+   ]
+  },
+  {
+   "id": "sharing-attention-alone-beats-a-narrowed-model",
+   "priority": 2,
+   "status": "open",
+   "statement": "Sharing pays in the attention bank: eight modules of width 256 that share two attention chunks through the mod map and own their feed-forward weights reach a lower loss than the plain model of eight modules narrowed to width 224, which stores about 1.5% more. Read against the plain curve at equal stored weights, the fixed map over the attention bank alone (four chunks, 5,462,784 weights, 0.9877) is about 0.006 below it and the fixed map over the feed-forward bank alone (4,413,184 weights, 1.0044) is on it, so what fixed sharing buys over a narrower model appears to come from attention. This comparison takes the attention bank to half the chunks, where the stored weights meet a plain cell that has its runs. Supported would make it the design to offer: share attention, keep feed-forward, with no router.",
+   "settle": [
+    {"lower": {"shared": "attn", "chunks": 2, "steps": 32000}, "higher": {"width": 224, "steps": 32000}}
    ]
   }
  ],

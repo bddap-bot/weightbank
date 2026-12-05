@@ -283,3 +283,21 @@ def test_a_map_other_than_the_mod_map_takes_its_rate_from_the_cell_that_has_a_sw
     assert configs.rate_source("attn-ends-c2") == "attn-c2"
     for name in ("full", "both", "both-routed", "plain-l4-modern", "both-c1-r24"):
         assert configs.rate_source(name) == name
+
+
+def test_a_fitted_start_goes_with_the_mod_map_of_a_shared_bank_and_no_other_cell() -> None:
+    ledger = Ledger.read()
+    fitted = model_config(ledger.parse("both-fitted", 32000))
+    assert fitted.feed_forward == fitted.attention == Fixed(4, fitted=True)
+    assert plain_words(ledger.parse("both-fitted", 32000)).endswith("bank fitted to its own unshared modules halfway through training")
+    cells: tuple[Cell, ...] = (
+        {},
+        {"shared": "both", "pick": "routed"},
+        {"shared": "both", "pick": "drawn", "draw": 1},
+        {"shared": "both", "pick": "ends"},
+        {"shared": "both", "rank": 24},
+        {"shared": "both", "chunks": 8, "modules": 4},
+    )
+    for refused in cells:
+        with pytest.raises(ValueError):
+            model_config(ledger.cell({**refused, "start": "fitted", STEPS: 32000}))

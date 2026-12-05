@@ -160,8 +160,8 @@ more stops with an out-of-memory error instead of changing its result.
 [ledger.json](ledger.json) is the record of what has been tried and what is open. It has
 four lists:
 
-- **`axes`.** What a model can vary: `shared`, `pick`, `chunks`, `rank`, `modules`, `width`,
-  `steps` and `architecture`. Each axis has a meaning, a default and its values, each value
+- **`axes`.** What a model can vary: `shared`, `pick`, `draw`, `chunks`, `rank`, `modules`,
+  `width`, `steps`, `architecture` and `start`. Each axis has a meaning, a default and its values, each value
   with the tag it gets in a run's name and the plain words it gets in a chart's legend. A
   cell is one value on each axis. Its name is the
   tags of the values that differ from the default, in axis order (`both-c1-r24` shares both

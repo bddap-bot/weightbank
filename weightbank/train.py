@@ -17,7 +17,7 @@ from torch.amp.grad_scaler import GradScaler
 
 from weightbank import data
 from weightbank.configs import LEDGER, config
-from weightbank.model import CONTEXT, SETTLE_PART, Picks, Transformer
+from weightbank.model import CONTEXT, FIT_PART, SETTLE_PART, Picks, Transformer
 
 RUNS = Path("runs")
 BATCH = 64
@@ -58,6 +58,7 @@ class Run:
     curve: list[list[float]]
     kept_bonus: list[list[float]] | None = None
     held_out_loss: float | None = None
+    fitted_loss: float | None = None
 
     @staticmethod
     def read(path: Path) -> Run:
@@ -229,10 +230,15 @@ def train(plan: Plan) -> Run:
     scaler = GradScaler()
     curve: list[list[float]] = []
     paces: list[float] = []
+    fitted_loss: float | None = None
     started = time.monotonic()
     for step in range(steps):
         if step == steps // SETTLE_PART:
             settle(model, corpus.train[: LOG_WINDOWS * CONTEXT + 1])
+        if step == steps // FIT_PART and model.unfitted():
+            model.advance(step, steps)
+            fitted_loss = evaluate(model, corpus.validation, windows=LOG_WINDOWS).loss
+            print(f"validation {fitted_loss:.4f} right after the fit", flush=True)
         inputs, targets = data.sample(corpus.train, BATCH, CONTEXT, generator)
         loss = step_at(model, optimizer, scaler, inputs, targets, step, plan)
         if (step + 1) % LOG_EVERY == 0:
@@ -275,6 +281,7 @@ def train(plan: Plan) -> Run:
         curve=curve,
         kept_bonus=kept_bonus(model),
         held_out_loss=held_out.loss,
+        fitted_loss=fitted_loss,
     )
 
 

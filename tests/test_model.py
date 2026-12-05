@@ -723,3 +723,110 @@ def test_a_training_step_unscales_then_clips_at_one_then_steps(monkeypatch: pyte
     loss = train.step_once(model, optimizer, scaler, tokens(), tokens())
     assert calls == ["unscale", ("clip", 1.0), "step"]
     assert loss.item() == pytest.approx(math.log(VOCAB), abs=0.1)
+
+
+def fitted_model() -> Transformer:
+    torch.manual_seed(0)
+    return Transformer(ModelConfig(modules=4, width=32, feed_forward=Fixed(2, fitted=True), attention=Fixed(2, fitted=True)))
+
+
+def test_a_fitted_bank_computes_as_the_unshared_model_until_half_of_training() -> None:
+    model = fitted_model()
+    torch.manual_seed(0)
+    plain = Transformer(ModelConfig(modules=4, width=32))
+    tokens = torch.randint(0, 256, (2, 16))
+    model.advance(49, 100)
+    logits, trace = model(tokens)
+    assert torch.equal(logits, plain(tokens)[0])
+    assert not trace.feed_forward and not trace.attention
+    assert len(model.feed_forward.chunks) == 4
+
+
+def scrambled(model: Transformer) -> None:
+    with torch.no_grad():
+        for parameter in model.parameters():
+            parameter.normal_()
+
+
+@pytest.mark.parametrize("architecture", ["classic", MODERN])
+def test_reordering_a_chunks_units_leaves_what_it_computes(architecture: str) -> None:
+    torch.manual_seed(0)
+    model = Transformer(ModelConfig(modules=2, width=32, architecture=architecture))
+    scrambled(model)
+    tokens = torch.randint(0, 256, (2, 16))
+    before = model(tokens)[0]
+    weight = model.feed_forward.chunks[0].down.weight.clone()
+    with torch.no_grad():
+        for bank, count in ((model.feed_forward, model.feed_forward.chunks[0].down.in_features), (model.attention, 4)):
+            for chunk in bank.chunks:
+                for name, value in chunk.reordered(torch.randperm(count)).items():
+                    chunk.get_parameter(name).copy_(value)
+    assert not torch.equal(model.feed_forward.chunks[0].down.weight, weight)
+    assert torch.allclose(model(tokens)[0], before, rtol=1e-3, atol=1e-3)
+
+
+def test_fitting_modules_that_differ_only_in_the_order_of_their_units_loses_nothing() -> None:
+    model = fitted_model()
+    scrambled(model)
+    with torch.no_grad():
+        for bank, count in ((model.feed_forward, 128), (model.attention, 4)):
+            for index in range(2):
+                for name, value in bank.chunks[index].reordered(torch.randperm(count)).items():
+                    bank.chunks[index + 2].get_parameter(name).copy_(value)
+        for norms in (model.attention_norm, model.feed_forward_norm):
+            for index in range(2):
+                norms[index + 2].load_state_dict(norms[index].state_dict())
+    tokens = torch.randint(0, 256, (2, 16))
+    before = model(tokens)[0]
+    kept = model.feed_forward.chunks[1].up.weight.clone()
+    model.advance(50, 100)
+    assert len(model.feed_forward.chunks) == len(model.attention.chunks) == 2
+    assert torch.allclose(model(tokens)[0], before, rtol=1e-3, atol=1e-3)
+    assert torch.allclose(model.feed_forward.chunks[1].up.weight, kept)
+
+
+def test_fitting_makes_each_chunk_the_mean_of_the_modules_the_mod_map_gives_it_with_their_units_matched() -> None:
+    model = fitted_model()
+    scrambled(model)
+    feed_forward, attention = model.feed_forward.chunks, model.attention.chunks
+    means = [
+        {name: (value + chunks[index + 2].matched(chunks[index])[name]) / 2 for name, value in chunks[index].named_parameters()}
+        for chunks in (feed_forward, attention)
+        for index in range(2)
+    ]
+    plain = (model.feed_forward.chunks[0].up.weight + model.feed_forward.chunks[2].up.weight) / 2
+    model.advance(49, 100)
+    assert len(model.feed_forward.chunks) == 4
+    model.advance(50, 100)
+    fitted = [*model.feed_forward.chunks, *model.attention.chunks]
+    assert len(fitted) == 4
+    for chunk, mean in zip(fitted, means):
+        assert all(torch.allclose(chunk.get_parameter(name), value) for name, value in mean.items())
+    assert not torch.allclose(model.feed_forward.chunks[0].up.weight, plain)
+    _, trace = model(torch.randint(0, 256, (2, 16)))
+    assert [picks.chunk[0, 0].item() for picks in trace.feed_forward] == [0, 1, 0, 1]
+
+
+def test_a_fitted_model_stores_the_fixed_maps_weights_before_and_after_the_fit() -> None:
+    model = fitted_model()
+    scratch = Transformer(ModelConfig(modules=4, width=32, feed_forward=Fixed(2), attention=Fixed(2)))
+    assert model.stored_weights() == scratch.stored_weights()
+    model.advance(50, 100)
+    assert model.stored_weights() == scratch.stored_weights() == sum(parameter.numel() for parameter in model.parameters())
+
+
+def test_training_goes_on_through_the_fit_and_then_moves_only_the_chunks_that_remain() -> None:
+    model = fitted_model()
+    plan = train.Plan("both-fitted", 0, 4, 1e-3)
+    optimizer = train.optimizer_for(model, plan.peak_rate)
+    scaler = GradScaler(enabled=False)
+    spare = model.feed_forward.chunks[3].up.weight
+    tokens = torch.randint(0, 256, (2, 17))
+    for step in range(4):
+        if step == 2:
+            left = spare.clone()
+        if step == 3:
+            kept = model.feed_forward.chunks[1].up.weight.clone()
+        train.step_at(model, optimizer, scaler, tokens[:, :-1], tokens[:, 1:], step, plan)
+    assert torch.equal(spare, left)
+    assert not torch.equal(model.feed_forward.chunks[1].up.weight, kept)
