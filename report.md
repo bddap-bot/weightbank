@@ -269,7 +269,7 @@ hand in the ledger; statuses are computed.
 
 | priority | hypothesis | statement | settling comparisons (lower minus higher, by seed) | status |
 |---|---|---|---|---|
-| 1 | a-per-token-pick-over-the-feed-forward-bank-alone-beats-the-fixed-map-over-it | With the feed-forward bank alone shared, where within the bank no token reads through another token's pick, a per-token pick reaches a lower loss than the mod map over the same bank at the same steps. Over both banks seven picks lost to the mod map; this is the untested place the freed pick's runs make most likely for a pick to hold its own. The per-token cell has its runs (1.0090 at 4,430,404 stored weights); the fixed-map cell with only the feed-forward bank shared has none and trains at the fixed map's pace. | `32000/ff-routed` below `32000/ff`: not run | **open** |
+| 1 | a-per-token-pick-over-the-feed-forward-bank-alone-beats-the-fixed-map-over-it | With the feed-forward bank alone shared, where within the bank no token reads through another token's pick, a per-token pick reaches a lower loss than the mod map over the same bank at the same steps. Over both banks seven picks lost to the mod map; this is the untested place the freed pick's runs make most likely for a pick to hold its own. The per-token cell has its runs (1.0090 at 4,430,404 stored weights); the fixed-map cell with only the feed-forward bank shared has none and trains at the fixed map's pace. | `32000/ff-routed` below `32000/ff`: +0.0057, +0.0044, +0.0037 | **refuted** |
 | 1 | a-per-token-pick-over-the-attention-bank-alone-loses-to-the-fixed-map | With the attention bank alone shared, the mod map reaches a lower loss than the per-token pick over the same bank at the same steps. One reading of why it would: each token writes its key and value under its own chunk and queries read them under another. The freed pick's runs point here (only its attention picks left the map) without a control. Placing the pick's cost in this bank takes this result together with the feed-forward one. The per-token cell has its runs (1.0137 at 5,480,004 stored weights); the fixed-map cell with only the attention bank shared has none. | `32000/attn` below `32000/attn-routed`: not run | **open** |
 | 1 | low-rank-correction | A shared bank plus a low-rank correction per module beats plain sharing at equal stored weights: one chunk per bank with a rank-24 correction in each of the 8 modules reaches a lower loss than the fixed map with two chunks, which stores 2,304 more weights (0.1%). | `32000/both-c1-r24` below `32000/both-c2`: +0.0094, +0.0081, +0.0023 | **refuted** |
 | 1 | halving-stored-weights-costs-loss-at-equal-compute | At equal compute in the modern architecture, halving the stored weights costs loss: the plain model of eight modules at width 256, which owns all eight chunks of each kind, reaches a lower loss than eight modules sharing four chunks through the fixed map. The two multiply by the same number of weights per token; the shared model stores 3,289,936 weights, 51% of the plain model's 6,444,192. Supported means sharing has a price at equal compute, and the differences are its size; refuted would mean the shared model reaches the lower loss with half the weights; open, that three seeds do not separate the two. | `32000/modern` below `32000/both-modern`: -0.0154, -0.0217, -0.0209 | **supported** |
@@ -465,6 +465,16 @@ a-pick-kept-on-the-fixed-map-beats-the-fixed-map (priority 3) is the highest-pri
 
 In plain words: a per-token pick forced back onto the mod map by a rule is worse than the mod map and worse than the free per-token pick. The kept pick reaches 1.0618 at rate 0.002 (1.0547, 1.0720, 1.0586): above the mod map by 0.0425, 0.0584 and 0.0441 and above the free pick by 0.0231, 0.0384 and 0.0274. The rule held most of the assignment: 44%, 39% and 42% of feed-forward picks and 24%, 41% and 39% of attention picks are off the map, and the mod-map chunk is the most common pick of 8, 8 and 7 of the 8 feed-forward modules and 8, 6 and 7 of the 8 attention modules, so the condition in the hypotheses' statements (every module) holds at the first seed only. Eight of the 48 modules (two banks, three seeds) ended with no bonus; the other 40 ended with one between 118 and 811, where the held pick's whole bonus was 2. Of the 40 modules that carry a bonus, 24 still ended under the rule's 60% on the map on validation text, as low as 38%; a bonus grows only while its module is short of the share, so the rule lagged its routers for most of training. So the round measures a rule and its routers pulling against each other. What the round does not show: what a router that settles on the mod map of its own accord would reach, a rule with a ceiling on the bonus, or the same rule over a drawn map.
 
+### Round 15: a-per-token-pick-over-the-feed-forward-bank-alone-beats-the-fixed-map-over-it
+
+a-per-token-pick-over-the-feed-forward-bank-alone-beats-the-fixed-map-over-it (priority 1) is the highest-priority open hypothesis with an unfinished comparison that fits 12 GPU-hours; the cheapest is 32000/ff-routed against 32000/ff, estimated at 4.8 GPU-hours.
+
+32000/ff-routed reached 1.0090 nats per byte with 4,430,404 stored weights at rate 0.002; 32000/ff reached 1.0044 with 4,413,184 at rate 0.002. Lower minus higher by seed: +0.0057, +0.0044, +0.0037. a-per-token-pick-over-the-feed-forward-bank-alone-beats-the-fixed-map-over-it went from open to refuted.
+
+8 runs, 3.3 GPU-hours of training against an estimate of 4.8; ledger rows written: `32000/ff`, `8000/ff`.
+
+In plain words: with only the feed-forward bank shared, picking a chunk per token is worse than the mod map over the same bank. The mod map reaches 1.0044 at rate 0.002 (1.0041, 1.0055, 1.0037) and the per-token pick 1.0090 (1.0098, 1.0099, 1.0074): the pick is above at every seed, by 0.0046 on average, three times the larger seed spread (0.0014), while storing 17,220 more weights for its routers. So the one bank where no token reads through another token's pick still pays for picking; the cost is about a fifth of what the pick costs over both banks (0.019). The runs of this round also record a held-out loss, on the last 5 MB of enwik8, which choose no learning rate: the mod map's are 0.9954, 0.9972 and 0.9964. The per-token cell was trained before that score existed and its runs kept no weights, so the comparison is read on validation loss, as every comparison here is; the held-out score will stand beside any cell trained from now on. What the round does not show: the attention bank alone, which is the next comparison, and whether the two costs add up to the cost over both banks.
+
 ### The modern cells beside the classic architecture
 
 Each cell of the modern architecture that has three seeds at the long budget, beside the
@@ -616,6 +626,7 @@ where three seeds share a rate.
 | `32000/both-routed-keys` | both | keys | 0 | 4 | 0 | 8 | 256 | 32000 | classic | 3,398,016 | 0.002 | 1.0321 | 0.0022 | 5 |
 | `32000/both-routed` | both | routed | 0 | 4 | 0 | 8 | 256 | 32000 | classic | 3,394,952 | 0.002 | 1.0321 | 0.0013 | 5 |
 | `32000/both-stopped-router` | both | stopped | 0 | 4 | 0 | 8 | 256 | 32000 | classic | 3,394,952 | 0.002 | 1.0336 | 0.0026 | 5 |
+| `32000/ff` | ff | fixed | 0 | 4 | 0 | 8 | 256 | 32000 | classic | 4,413,184 | 0.002 | 1.0044 | 0.0009 | 5 |
 | `32000/ff-routed` | ff | routed | 0 | 4 | 0 | 8 | 256 | 32000 | classic | 4,430,404 | 0.002 | 1.0090 | 0.0014 | 4 |
 | `32000/full` | none | fixed | 0 | 4 | 0 | 8 | 256 | 32000 | classic | 6,515,456 | 0.002 | 0.9833 | 0.0012 | 5 |
 | `32000/modern` | none | fixed | 0 | 4 | 0 | 8 | 256 | 32000 | modern | 6,444,192 | 0.001 | 0.9819 | 0.0022 | 4 |
@@ -646,6 +657,7 @@ where three seeds share a rate.
 | `8000/both-routed-keys` | both | keys | 0 | 4 | 0 | 8 | 256 | 8000 | classic | 3,398,016 | 0.001 | 1.1506 | 0.0088 | 5 |
 | `8000/both-routed` | both | routed | 0 | 4 | 0 | 8 | 256 | 8000 | classic | 3,394,952 | 0.001 | 1.1452 | 0.0042 | 5 |
 | `8000/both-stopped-router` | both | stopped | 0 | 4 | 0 | 8 | 256 | 8000 | classic | 3,394,952 |  |  |  | 3 |
+| `8000/ff` | ff | fixed | 0 | 4 | 0 | 8 | 256 | 8000 | classic | 4,413,184 |  |  |  | 3 |
 | `8000/ff-routed` | ff | routed | 0 | 4 | 0 | 8 | 256 | 8000 | classic | 4,430,404 | 0.001 | 1.0977 | 0.0048 | 5 |
 | `8000/full` | none | fixed | 0 | 4 | 0 | 8 | 256 | 8000 | classic | 6,515,456 | 0.001 | 1.0767 | 0.0021 | 5 |
 | `8000/modern` | none | fixed | 0 | 4 | 0 | 8 | 256 | 8000 | modern | 6,444,192 |  |  |  | 3 |
@@ -1438,6 +1450,11 @@ Both experiments and the learning-rate sweep, from the run files.
 | both-stopped-router | 1 | 32,000 | 0.002 | 3,394,952 | 1.0366 |  | 5780 |
 | both-stopped-router | 2 | 32,000 | 0.002 | 3,394,952 | 1.0323 |  | 5777 |
 | both-stopped-router | 0 | 32,000 | 0.004 | 3,394,952 | 1.0397 |  | 5846 |
+| ff | 0 | 32,000 | 0.001 | 4,413,184 | 1.0096 | 1.0033 | 2685 |
+| ff | 0 | 32,000 | 0.002 | 4,413,184 | 1.0041 | 0.9954 | 2240 |
+| ff | 1 | 32,000 | 0.002 | 4,413,184 | 1.0055 | 0.9972 | 1646 |
+| ff | 2 | 32,000 | 0.002 | 4,413,184 | 1.0037 | 0.9964 | 1626 |
+| ff | 0 | 32,000 | 0.004 | 4,413,184 | 1.0118 | 1.0029 | 1645 |
 | ff-routed | 0 | 32,000 | 0.001 | 4,430,404 | 1.0123 |  | 3709 |
 | ff-routed | 0 | 32,000 | 0.002 | 4,430,404 | 1.0098 |  | 8366 |
 | ff-routed | 1 | 32,000 | 0.002 | 4,430,404 | 1.0099 |  | 3872 |
@@ -1567,6 +1584,9 @@ Both experiments and the learning-rate sweep, from the run files.
 | both-stopped-router | 0 | 8,000 | 0.0005 | 3,394,952 | 1.1865 |  | 1560 |
 | both-stopped-router | 0 | 8,000 | 0.001 | 3,394,952 | 1.1440 |  | 1550 |
 | both-stopped-router | 0 | 8,000 | 0.002 | 3,394,952 | 1.1271 |  | 1682 |
+| ff | 0 | 8,000 | 0.0005 | 4,413,184 | 1.1287 | 1.1165 | 397 |
+| ff | 0 | 8,000 | 0.001 | 4,413,184 | 1.0884 | 1.0762 | 836 |
+| ff | 0 | 8,000 | 0.002 | 4,413,184 | 1.0734 | 1.0602 | 790 |
 | ff-routed | 0 | 8,000 | 0.0005 | 4,430,404 | 1.1460 |  | 962 |
 | ff-routed | 0 | 8,000 | 0.001 | 4,430,404 | 1.1011 |  | 2010 |
 | ff-routed | 1 | 8,000 | 0.001 | 4,430,404 | 1.0998 |  | 964 |
