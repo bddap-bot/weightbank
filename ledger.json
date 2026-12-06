@@ -367,7 +367,7 @@
    "id": "picking-too-few-steps",
    "priority": 9,
    "status": "open",
-   "statement": "A per-input pick loses only because training is short: at 128,000 steps the routed model reaches a lower loss than the fixed map.",
+   "statement": "A per-input pick loses only because training is short: at 128,000 steps the routed model reaches a lower loss than the fixed map. At 32,000 steps in the classic architecture every pick tried loses to its fixed map, over both banks and over each bank alone; more steps is the nearest condition left untested.",
    "settle": [
     {
      "lower": {"shared": "both", "pick": "routed", "steps": 128000},
@@ -444,6 +444,40 @@
      "lower": {"shared": "attn", "chunks": 2, "steps": 32000},
      "higher": {"width": 224, "steps": 32000},
      "differences": [-0.0049, -0.0102, -0.005]
+    }
+   ]
+  },
+  {
+   "id": "sharing-attention-alone-survives-the-modern-architecture",
+   "priority": 2,
+   "status": "open",
+   "statement": "The gain from sharing attention alone is not a property of the classic architecture: with rotary positions, root-mean-square norms and a gated feed-forward, eight modules of width 256 that share two attention chunks through the mod map and own their feed-forward weights reach a lower loss than the plain modern model narrowed to width 224, which stores about 1.8% more. In the classic architecture the pair is 0.9913 against 0.9980. Neither modern cell has runs. Supported would make sharing attention and keeping feed-forward the design to carry to a larger model and another dataset; refuted would leave it a finding about the classic setup here.",
+   "settle": [
+    {
+     "lower": {"shared": "attn", "chunks": 2, "steps": 32000, "architecture": "modern"},
+     "higher": {"width": 224, "steps": 32000, "architecture": "modern"}
+    }
+   ]
+  },
+  {
+   "id": "one-attention-chunk-for-every-module-beats-a-shallower-model",
+   "priority": 3,
+   "status": "open",
+   "statement": "Attention can be shared all the way: eight modules of width 256 that all use one attention chunk and own their feed-forward weights reach a lower loss than the plain model of six modules, which stores about 6% more. Sharing the attention bank alone sits 0.0055 below the plain curve at four chunks and 0.0075 below at two; this asks whether the gain keeps growing to one chunk, where the stored attention weights are an eighth of the unshared model's. Supported would say attention needs storing once; refuted, that two chunks is about where the gain stops.",
+   "settle": [
+    {"lower": {"shared": "attn", "chunks": 1, "steps": 32000}, "higher": {"modules": 6, "steps": 32000}}
+   ]
+  },
+  {
+   "id": "sharing-attention-alone-costs-loss-at-equal-compute",
+   "priority": 4,
+   "status": "supported",
+   "statement": "Sharing attention is not free at equal compute: the unshared model of eight modules at width 256 reaches a lower loss than the same modules sharing two attention chunks, which multiply by the same number of weights per token and store 24% fewer. The differences are the price of those weights; refuted would mean attention weights can be dropped for nothing.",
+   "settle": [
+    {
+     "lower": {"steps": 32000},
+     "higher": {"shared": "attn", "chunks": 2, "steps": 32000},
+     "differences": [-0.0078, -0.0076, -0.0086]
     }
    ]
   }
@@ -794,7 +828,7 @@
    },
    "differences": [0.0057, 0.0044, 0.0037],
    "reading": "32000/ff-routed reached 1.0090 nats per byte with 4,430,404 stored weights at rate 0.002; 32000/ff reached 1.0044 with 4,413,184 at rate 0.002. Lower minus higher by seed: +0.0057, +0.0044, +0.0037. a-per-token-pick-over-the-feed-forward-bank-alone-beats-the-fixed-map-over-it went from open to refuted.",
-   "note": "In plain words: with only the feed-forward bank shared, picking a chunk per token is worse than the mod map over the same bank. The mod map reaches 1.0044 at rate 0.002 (1.0041, 1.0055, 1.0037) and the per-token pick 1.0090 (1.0098, 1.0099, 1.0074): the pick is above at every seed, by 0.0046 on average, three times the larger seed spread (0.0014), while storing 17,220 more weights for its routers. So the one bank where no token reads through another token's pick still pays for picking; the cost is about a fifth of what the pick costs over both banks (0.019). The runs of this round also record a held-out loss, on the last 5 MB of enwik8, which choose no learning rate: the mod map's are 0.9954, 0.9972 and 0.9964. The per-token cell was trained before that score existed and its runs kept no weights, so the comparison is read on validation loss, as every comparison here is; the held-out score will stand beside any cell trained from now on. What the round does not show: the attention bank alone, which is the next comparison, and whether the two costs add up to the cost over both banks."
+   "note": "In plain words: with only the feed-forward bank shared, picking a chunk per token is worse than the mod map over the same bank. The mod map reaches 1.0044 at rate 0.002 (1.0041, 1.0055, 1.0037) and the per-token pick 1.0090 (1.0098, 1.0099, 1.0074): the pick is above at every seed, by 0.0046 on average, three times the larger seed spread (0.0014), while storing 17,220 more weights for its routers. So the one bank where no token reads through another token's pick still pays for picking; the cost is about a quarter of what the pick costs over both banks (0.019). The runs of this round also record a held-out loss, on the last 5 MB of enwik8, which choose no learning rate: the mod map's are 0.9954, 0.9972 and 0.9964. The per-token cell was trained before that score existed and its runs kept no weights, so the comparison is read on validation loss, as every comparison here is; the held-out score will stand beside any cell trained from now on. What the round does not show: the attention bank alone, which is the next comparison, and whether the two costs add up to the cost over both banks."
   },
   {
    "hypothesis": "a-per-token-pick-over-the-attention-bank-alone-loses-to-the-fixed-map",
@@ -820,7 +854,7 @@
    },
    "differences": [-0.0237, -0.0244, -0.0299],
    "reading": "32000/attn reached 0.9877 nats per byte with 5,462,784 stored weights at rate 0.002; 32000/attn-routed reached 1.0137 with 5,480,004 at rate 0.002. Lower minus higher by seed: -0.0237, -0.0244, -0.0299. a-per-token-pick-over-the-attention-bank-alone-loses-to-the-fixed-map went from open to supported.",
-   "note": "In plain words: with only the attention bank shared, picking a chunk per token is much worse than the mod map over the same bank. The mod map reaches 0.9877 at rate 0.002 (0.9880, 0.9875, 0.9875) and the per-token pick 1.0137 (1.0117, 1.0119, 1.0174): the pick is above at every seed, by 0.0260 on average, eight times the larger seed spread (0.0032). Round 15 measured the same in the feed-forward bank alone: 0.0046. So both banks pay for picking per token and the attention bank pays about five times as much. The two costs come to 0.031 together, more than the 0.019 the pick costs over both banks at once, so they do not add; no pick tried, in either bank or both, reaches its fixed map at any seed. The mod map's held-out losses, on the last 5 MB of enwik8, which choose no learning rate, are 0.9810, 0.9817 and 0.9813; the per-token cell was trained before that score existed, so the comparison is read on validation loss. What the round does not show: why attention pays more. One reading is that each token writes its key and value under its own chunk while queries read them under another; no run here separates that from the router's cost in training."
+   "note": "In plain words: with only the attention bank shared, picking a chunk per token is much worse than the mod map over the same bank. The mod map reaches 0.9877 at rate 0.002 (0.9880, 0.9875, 0.9875) and the per-token pick 1.0137 (1.0117, 1.0119, 1.0174): the pick is above at every seed, by 0.0260 on average, eight times the larger seed spread (0.0032). Round 15 measured the same in the feed-forward bank alone: 0.0046. So both banks pay for picking per token and the attention bank pays between five and six times as much. The two costs come to 0.031 together, more than the 0.019 the pick costs over both banks at once, so they do not add; no pick tried, in either bank or both, reaches its fixed map at any seed. The mod map's held-out losses, on the last 5 MB of enwik8, which choose no learning rate, are 0.9810, 0.9817 and 0.9813; the per-token cell was trained before that score existed, so the comparison is read on validation loss. What the round does not show: why attention pays more. One reading is that each token writes its key and value under its own chunk while queries read them under another; no run here separates that from the router's cost in training."
   },
   {
    "hypothesis": "compress-a-trained-model",
@@ -845,7 +879,7 @@
    "statuses": {"compress-a-trained-model": ["open", "refuted"]},
    "differences": [0.0107, 0.009, 0.0059],
    "reading": "32000/both-fitted reached 1.0220 nats per byte with 3,360,512 stored weights at rate 0.004; 32000/both reached 1.0134 with 3,360,512 at rate 0.002. Lower minus higher by seed: +0.0107, +0.0090, +0.0059. compress-a-trained-model went from open to refuted.",
-   "note": "In plain words: training the modules unshared for half of the steps and then fitting the bank to them ends worse than sharing from the first step. The fitted model reaches 1.0220 at rate 0.004 (1.0229, 1.0226, 1.0204) against the mod map's 1.0134 from scratch (1.0122, 1.0136, 1.0145): above at every seed, by 0.0085 on average, at the same stored weights and steps. Each run recorded its loss right after the fit, and it says why: at the three seeds the unshared model stood at 1.1002, 1.1036 and 1.1006 on the first 2,048 validation windows just before the fit and at 3.2156, 3.3587 and 3.2130 just after it. The fit, with hidden units and heads matched before the mean, kept nothing of what the unshared half had learned, in all nine runs of the round (3.11 to 3.58 after the fit). So the second half is a shared model trained for 16,000 steps from a poor start under the low end of the rate schedule, which is also why this cell's sweep chose a higher rate (0.004) than any other cell; that it comes within 0.009 of 32,000 shared steps shows how fast a shared model trains, not that the fit helped. This agrees with the fit to a published model: modules trained apart have no weights in common to average, matched or not. Held-out losses of the fitted runs, on the last 5 MB of enwik8: 1.0131, 1.0131 and 1.0101; the mod map's runs were trained before that score existed. The round's 6.6 GPU-hours against an estimate of 2.3 are training seconds measured while other work shared the card, and a rate sweep that went one rate further than the least. What the round does not show: a fit that keeps the function instead of the weights (distilling the unshared model into the bank), or modules pulled toward one another during the unshared half so that a mean loses little."
+   "note": "In plain words: training the modules unshared for half of the steps and then fitting the bank to them ends worse than sharing from the first step. The fitted model reaches 1.0220 at rate 0.004 (1.0229, 1.0226, 1.0204) against the mod map's 1.0134 from scratch (1.0122, 1.0136, 1.0145): above at every seed, by 0.0085 on average, at the same stored weights and steps. Each run recorded its loss right after the fit, and it says why: at the three seeds the unshared model stood at 1.1002, 1.1036 and 1.1006 on the first 2,048 validation windows just before the fit and at 3.2156, 3.3587 and 3.2130 just after it. The fit, with hidden units and heads matched before the mean, lost most of what the unshared half had learned, in all nine runs of the round (3.11 to 3.58 after the fit). So the second half is a shared model trained for 16,000 steps from a poor start under the low end of the rate schedule, and this cell's sweep chose a higher rate (0.004) than any other shared cell; that it comes within 0.009 of 32,000 shared steps is no evidence that the fit helped. This agrees with the fit to a published model: modules trained apart have no weights in common to average, matched or not. Held-out losses of the fitted runs, on the last 5 MB of enwik8: 1.0131, 1.0131 and 1.0101; the mod map's runs were trained before that score existed. The round's 6.6 GPU-hours against an estimate of 2.3 are training seconds measured while other work shared the card, and a rate sweep that went one rate further than the least. What the round does not show: a fit that keeps the function instead of the weights (distilling the unshared model into the bank), or modules pulled toward one another during the unshared half so that a mean loses little."
   },
   {
    "hypothesis": "sharing-attention-alone-beats-a-narrowed-model",
@@ -869,7 +903,7 @@
    "statuses": {"sharing-attention-alone-beats-a-narrowed-model": ["open", "supported"]},
    "differences": [-0.0049, -0.0102, -0.005],
    "reading": "32000/attn-c2 reached 0.9913 nats per byte with 4,936,448 stored weights at rate 0.002; 32000/plain-w224 reached 0.9980 with 5,012,928 at rate 0.002. Lower minus higher by seed: -0.0049, -0.0102, -0.0050. sharing-attention-alone-beats-a-narrowed-model went from open to supported.",
-   "note": "In plain words: eight modules that share two attention chunks through the mod map and own their feed-forward weights beat a plain model narrowed to about the same stored weights. The shared model reaches 0.9913 at rate 0.002 (0.9897, 0.9919, 0.9923) with 4,936,448 stored weights; the plain model of width 224 reaches 0.9980 (0.9946, 1.0021, 0.9973) with 5,012,928, 1.5% more: the shared model is lower at every seed, by 0.0067 on average. The plain model of six modules at width 256, which stores within 512 weights of it, reaches 1.0019 (1.0043, 1.0002, 1.0011), 0.0106 above. Read against the plain curve at equal stored weights, sharing the feed-forward bank alone is on the curve (0.0003 below), sharing the attention bank alone is 0.0055 below at four chunks and 0.0074 below at two, and sharing both at four chunks is 0.0080 below: nearly all of what fixed sharing buys over a narrower model comes from the attention bank, and the feed-forward bank can be left unshared. Stored weights are held equal here and compute is not: the shared model does the arithmetic of the full-width eight-module model, about 1.3 times the width-224 model's multiplications per token, and against the unshared model of its own compute (0.9833 at 6,515,456 weights) it gives up 0.0080 for 24% fewer weights. Held-out losses of the shared runs, on the last 5 MB of enwik8: 0.9817, 0.9853 and 0.9850; the plain cells were trained before that score existed, so the comparison is read on validation loss. What the round does not show: the same comparison in the modern architecture, at one attention chunk, at more steps, or on another dataset; sharing attention across layers is known from published work, so this places where the gain sits in this setup and is not yet something new to offer."
+   "note": "In plain words: eight modules that share two attention chunks through the mod map and own their feed-forward weights beat a plain model narrowed to about the same stored weights. The shared model reaches 0.9913 at rate 0.002 (0.9897, 0.9919, 0.9923) with 4,936,448 stored weights; the plain model of width 224 reaches 0.9980 (0.9946, 1.0021, 0.9973) with 5,012,928, 1.5% more: the shared model is lower at every seed, by 0.0067 on average. The plain model of six modules at width 256, which stores within 512 weights of it, reaches 1.0019 (1.0043, 1.0002, 1.0011), 0.0106 above. Read against the plain curve at equal stored weights, sharing the feed-forward bank alone is on the curve (0.0003 below), sharing the attention bank alone is 0.0055 below at four chunks and 0.0075 below at two, and sharing both at four chunks is 0.0080 below: most of what fixed sharing buys over a narrower model appears to come from the attention bank. Those four gaps are read at four different stored weights, one cell each, so they order the banks and do not measure a share. Stored weights are held equal here and compute is not: the shared model does the arithmetic of the full-width eight-module model, about 1.3 times the width-224 model's multiplications per token, and against the unshared model of its own compute (0.9833 at 6,515,456 weights) it gives up 0.0080 for 24% fewer weights. Held-out losses of the shared runs, on the last 5 MB of enwik8: 0.9817, 0.9853 and 0.9850; the plain cells were trained before that score existed, so the comparison is read on validation loss. What the round does not show: the same comparison in the modern architecture, at one attention chunk, at more steps, or on another dataset; sharing attention across layers is known from published work, so this places where the gain sits in this setup and is not yet something new to offer."
   }
  ],
  "cells": [

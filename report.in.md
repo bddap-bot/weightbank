@@ -86,14 +86,54 @@ one, the freed one) end within 0.003 of one another, 0.019 to 0.021 above the ma
 what a cost of mixing chunks token by token as such would look like, and it is not proof
 of one: each of the three differs from the free pick in something besides its assignment
 (a handover, a learning rate, a rule), and in the freed runs only the attention picks left
-the map, which points at the attention bank without a control. Two open hypotheses in the
-ledger take one bank at a time
-(`a-per-token-pick-over-the-feed-forward-bank-alone-beats-the-fixed-map-over-it` and
-`a-per-token-pick-over-the-attention-bank-alone-loses-to-the-fixed-map`); each needs one
-fixed-map cell with a single bank shared, which has no runs yet. With one bank shared and
-the other owned, a per-token pick over the feed-forward bank reaches 1.0090 at 4,430,404
-stored weights, a third more than the two-bank models here store; whether a fixed map over
-that bank does better is the first of the two.
+the map, which points at the attention bank without a control. Rounds 15 and 16 supplied that control,
+one bank at a time.
+
+Both banks pay for picking per token, and the attention bank pays between five and six
+times as much. With only the feed-forward bank shared, the mod map reaches 1.0044 and the per-token
+pick 1.0090: the pick is above at every seed, by 0.0057, 0.0044 and 0.0037. With only the
+attention bank shared, the mod map reaches 0.9877 and the pick 1.0137: above at every
+seed, by 0.0237, 0.0244 and 0.0299. The two costs come to 0.031 together, more than the
+0.019 the pick costs over both banks at once, so they do not add. The per-token pick, the
+idea this project started from, is a negative result here: over both banks, over the
+feed-forward bank alone and over the attention bank alone, at 32,000 steps on this data,
+every pick trained ends above the fixed map over the same bank at every seed. No design
+tried beats the fixed map over both banks at its stored weights: every per-token pick, the
+bank fitted halfway loses to it, a low-rank correction on one chunk loses to the fixed map
+of its stored weights, and of the other fixed maps the best only ties it (a map drawn at
+random in the modern architecture, 1.0011 against 1.0012). A limit on the single-bank
+comparisons: the two per-token cells chose rate 0.002, the highest they were run at, and
+their fixed maps chose 0.002 with 0.004 also run. Why attention pays more is not shown;
+one reading is that each token writes its key and value under its own chunk while queries
+read them under another, and no run separates that from the router's cost in training. Left
+untested: more steps (`picking-too-few-steps`, open in the ledger; its comparison at
+128,000 steps is larger than a round), the modern architecture and other data.
+
+The second track, fitting a bank to a trained model, got its first cell inside this
+setup in round 17 and lost as well. Every module trained on weights of its own for half of
+the steps; each chunk was then fitted to the modules the mod map gives it, with hidden
+units and heads matched before the mean, and the shared model trained for the other half.
+It ends at 1.0220 against the mod map's 1.0134 from scratch, above at every seed. The loss
+right after the fit says why: about 1.10 just before it and 3.21 to 3.36 just after, so
+a fit made from the weights alone lost most of what the unshared half had learned.
+
+Most of what fixed sharing buys over a narrower plain model appears to come from the
+attention bank. Read
+against the plain curve at equal stored weights, the mod map over the feed-forward bank
+alone is on the curve (0.0003 below), over the attention bank alone it is 0.0055 below at
+four chunks and 0.0075 below at two, and over both banks at four chunks 0.0080 below; the four are read
+at four different stored weights, one cell each.
+Round 18 put the two-chunk attention cell beside plain cells that store what it stores:
+0.9913 at 4,936,448 weights against 0.9980 for width 224 (1.5% more weights) and 1.0019
+for six modules (512 fewer), lower at every seed against the first by 0.0049, 0.0102 and
+0.0050. Stored weights are equal there and compute is not: the shared model does the
+arithmetic of the full-width model, about 1.3 times the width-224 model's per token, and
+against the unshared model of its own compute (0.9833) it gives up 0.0080 for 24% fewer
+weights. Sharing attention across layers is published (the next paragraph), so this
+places the gain and is not yet something to offer; whether it holds in the modern
+architecture and at one chunk are open hypotheses in the ledger
+(`sharing-attention-alone-survives-the-modern-architecture`,
+`one-attention-chunk-for-every-module-beats-a-shallower-model`).
 
 The fixed map is not new: sending module i to chunk i mod N is the cycle strategy of Takase
 and Kiyono (2021, "Lessons on Parameter Sharing across Layers in Transformers",
@@ -104,7 +144,7 @@ vendor's release page for a model of about 9 billion parameters, SenseNova Loop-
 describes reuse across layers at that scale, in a layout with ends of its own: by the
 vendor's account it stores 32 decoder layers and computes 56, running the middle 24 twice
 with the same weights and the first four and last four once. No number of theirs is checked here. A map with ends of its own is
-in the ledger as an open hypothesis (`own-ends-beat-the-all-shared-map`).
+in the ledger as a refuted hypothesis (`own-ends-beat-the-all-shared-map`).
 
 Three findings of the first experiment held in sign and shrank in size: attention routed
 stays above the plain curve (+0.026 at the first budget, +0.021 at the long one), both routed

@@ -64,6 +64,21 @@ from how the routers assign modules to chunks or from picking per token as such 
 with two hypotheses in the ledger. Round eleven tried a fixed map whose first and last modules have chunks of their
 own: 1.016 against the mod map's 1.001 at the same stored weights.
 
+Rounds 15 and 16 took the per-token pick one bank at a time, each against the mod map over
+the same bank. It loses in both: by 0.005 with only the feed-forward bank shared (1.009
+against 1.004) and by 0.026 with only the attention bank shared (1.014 against 0.988),
+above at every seed. With the picks over both banks, that makes the per-token pick a
+negative result in this setup: no pick trained here reaches its fixed map. Round 17 fitted
+a bank to the model's own unshared modules halfway through training (units matched, then
+the mean) and it ends above the same bank shared from the first step, 1.022 against 1.013;
+the fit itself took the loss from 1.10 to above 3.2.
+
+Round 18 followed where fixed sharing pays. Eight modules that share two attention chunks
+and own their feed-forward weights reach 0.991 with 4.94 million stored weights, against
+0.998 for the plain model narrowed to 5.01 million, lower at every seed; sharing the
+feed-forward bank alone only matches a plain model of its size. Compute is not held equal
+in that pair, and sharing attention across layers is known from published work.
+
 The full write-up, with every run, is in [report.md](report.md).
 
 ## A second track: fitting a bank to a trained model
