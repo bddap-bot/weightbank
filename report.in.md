@@ -50,6 +50,24 @@ over the last 500 steps.
 
 ## Reading
 
+What there is to adopt. The design this repository can describe is: share the attention
+weights across modules through a fixed map, keep every module's feed-forward weights its
+own, and use no router. In the modern architecture at eight modules of width 256, two
+attention chunks store 4,865,184 weights, 75.5% of the unshared model's 6,444,192, at the
+unshared model's compute per token. At that compute three seeds do not separate it from the unshared model
+(0.9814 against 0.9819, the seeds not separated), and at that storage it ends 0.013 below
+the plain model narrowed to width 224 on average and below it at every seed, while doing
+about 1.3 times the narrowed model's multiplications per token. So it is a way to store a quarter fewer weights,
+not a way to compute less. What of it is prior art: all of its parts. Fixed sharing across
+layers, the cyclic map, sharing attention alone and what it costs at equal compute, a small loss or none for
+fewer weights, are each published (the section "Prior art"), at larger scales
+than this one. This repository adds measurements of them in one small byte-level model, on
+one dataset, at one size, and nothing yet that a reader could not take from a published
+method. The comparison that could change that is open in the ledger: whether sharing
+attention alone beats the published cyclic sharing of whole layers at equal stored weights
+and equal compute
+(`sharing-attention-alone-beats-sharing-whole-modules-at-equal-stored-weights`).
+
 The pair to judge sharing by holds compute equal. In the modern architecture, eight modules
 at width 256 that each own their weights store 6,444,192 weights and reach 0.9819 nats per
 byte at 32,000 steps. The same eight modules sharing four chunks through the fixed map store
@@ -129,11 +147,27 @@ for six modules (512 fewer), lower at every seed against the first by 0.0049, 0.
 0.0050. Stored weights are equal there and compute is not: the shared model does the
 arithmetic of the full-width model, about 1.3 times the width-224 model's per token, and
 against the unshared model of its own compute (0.9833) it gives up 0.0080 for 24% fewer
-weights. Sharing attention across layers is published (the next paragraph), so this
-places the gain and is not yet something to offer; whether it holds in the modern
-architecture and at one chunk are open hypotheses in the ledger
-(`sharing-attention-alone-survives-the-modern-architecture`,
-`one-attention-chunk-for-every-module-beats-a-shallower-model`).
+weights.
+
+Round 19 ran the same pair in the modern architecture, and the gain measured there is
+larger (the two pairs also differ in the learning rates chosen, so the architecture is not
+isolated as the cause). Eight
+modern modules sharing two attention chunks reach 0.9814 (0.9814, 0.9814, 0.9813) at
+4,865,184 stored weights; the plain modern model narrowed to width 224 reaches 0.9946
+(0.9937, 0.9950, 0.9952) at 4,952,368, 1.8% more. The shared model is lower at every seed,
+by 0.0123, 0.0136 and 0.0139. Both cells also recorded the held-out loss, on 5 MB that
+selected nothing: shared minus plain is -0.0163, -0.0173 and -0.0127 there. Compute is not
+equal in that pair: the shared model does about 1.3 times the narrowed model's
+multiplications per token. The pair that holds compute equal sets it against the unshared
+modern model of eight modules at width 256, which reaches 0.9819 (0.9835, 0.9827, 0.9794)
+at 6,444,192 weights. The shared model stores 24.5% fewer and ends 0.0005 lower on average,
+lower at two seeds and higher at one, so three seeds do not separate the two: in the modern
+architecture they show no cost of dropping three quarters of the attention weights, and
+could not have shown one much under the unshared model's seed range of 0.004, where the
+classic pair shows a cost at every seed, 0.008 on average. Neither cell of the modern pair
+was run at a rate below the one it chose at the long budget. On the GPU the shared model
+holds 19 MiB of weights against the unshared model's 25; a batch of 256 windows and a
+training step peak within 1% of the unshared model's (the table under "GPU memory").
 
 The fixed map is not new: sending module i to chunk i mod N is the cycle strategy of Takase
 and Kiyono (2021, "Lessons on Parameter Sharing across Layers in Transformers",
@@ -144,7 +178,9 @@ vendor's release page for a model of about 9 billion parameters, SenseNova Loop-
 describes reuse across layers at that scale, in a layout with ends of its own: by the
 vendor's account it stores 32 decoder layers and computes 56, running the middle 24 twice
 with the same weights and the first four and last four once. No number of theirs is checked here. A map with ends of its own is
-in the ledger as a refuted hypothesis (`own-ends-beat-the-all-shared-map`).
+in the ledger as a refuted hypothesis (`own-ends-beat-the-all-shared-map`). The section
+"Prior art" lists every source read and what of this repository's findings each one already
+shows.
 
 Three findings of the first experiment held in sign and shrank in size: attention routed
 stays above the plain curve (+0.026 at the first budget, +0.021 at the long one), both routed
@@ -255,6 +291,173 @@ star is spelled from the plain words the ledger gives each axis value: what the 
 shares, the values it has off the default, and for a cell that shares weights also how a
 module gets its chunk and how many chunks a bank holds. A line's label opens with the same
 words for what its cells have in common.
+
+## Prior art
+
+This section rests on 25 sources read in full text (24 papers and one informal report), three
+read as abstract only, and six found by search but not read. Numbers were taken from each
+paper's HTML full text, and a source listed as "abstract only" or "not read" was not read
+further. Five of the full texts were read in their main body but not to the end of their
+appendices; they are marked "(read in part)". None of the sources trains a byte-level model, and
+only one, a speech recogniser, has models under ten million weights. Where the table below says "found no source", that is a
+statement about this reading, not proof of novelty.
+
+### Read in full text
+
+- Lan, Chen, Goodman, Gimpel, Sharma, Soricut (2019), "ALBERT: A Lite BERT for Self-supervised
+  Learning of Language Representations", arXiv 1909.11942. Masked-LM encoder, 12 layers,
+  12-108M weights; depth and width held equal. Table 4, average score at E=768: all-shared 79.8
+  (31M), shared-attention 81.6 (83M), shared-FFN 79.5 (57M), not-shared 82.3 (108M); at E=128:
+  80.1, 81.7 (64M), 80.2, 81.6 (89M). No equal-storage plain model.
+- Dehghani, Gouws, Vinyals, Uszkoreit, Kaiser (2018), "Universal Transformers", arXiv
+  1807.03819. Encoder-decoder; one block tied across depth, optional per-position halting.
+  WMT14 En-De BLEU 28.9 against 28.0 for a Transformer stated to have the same parameter count
+  (how matched is not given). The input-dependent part chooses the number of steps, never the
+  weights.
+- Takase, Kiyono (2021), "Lessons on Parameter Sharing across Layers in Transformers", arXiv
+  2104.06022. Translation, speech, WikiText-103 decoder LM; whole layers; equal parameters, speed
+  reported. LM test perplexity at 121M: plain 6-layer 21.13, all-shared 23.84, sequence 19.69,
+  cycle 19.69, cycle(rev) 20.24. No consistent winner among the three maps across tasks.
+- Reid, Marrese-Taylor, Matsuo (2021), "Subformer: Exploring Weight Sharing for Parameter
+  Efficiency in Generative Transformers", arXiv 2101.00234. Encoder-decoder translation. BLEU:
+  all-shared 14.3 (24M); all-shared with independent FFN 22.4 (27M); every-2-shared 27.2 and
+  sandwich 27.3 (both 38M); unshared base 27.7 (61M). Sharing schemes are not compared on its
+  language model.
+- Xiao, Li, Zhu, Yu, Liu (2019), "Sharing Attention Weights for Fast Transformer", arXiv
+  1906.11024. Translation decoder. What is shared is the computed attention distribution, reused
+  by upper layers, not the parameter matrices; a speed method. Average BLEU 27.37 to 27.31 with
+  32% faster decoding. The sharing pattern is learned once for the model, not per token.
+- Dabre, Fujita (2018), "Recurrent Stacking of Layers for Compact Neural Machine Translation
+  Models", arXiv 1807.05353. Translation; one layer reused six times. BLEU on Tr-En: 17.31
+  against 13.75 for the one-layer model of equal storage and 18.36 for the unshared six-layer
+  model holding 3.26 times the weights. The equal-storage model is shallower, not narrower.
+- Liu, Zhao, Iandola, Lai, Tian, Fedorov, Xiong, Chang, Shi, Krishnamoorthi, Lai, Chandra
+  (2024), "MobileLLM: Optimizing Sub-billion Parameter Language Models for On-Device Use Cases",
+  arXiv 2402.14905. Decoder LMs, 125M and 350M; whole blocks; equal storage, depth doubled.
+  Average accuracy: no sharing 44.6 / 49.6, adjacent 45.0 / 50.2, repeat-all-over (cyclic)
+  45.2 / 50.7, reverse 44.8 / 50.1.
+- Pires, Lopes, Assogba, Setiawan (2023), "One Wide Feedforward is All You Need", arXiv
+  2309.01826. Translation, 228M, equal depth and width. Baseline 35.6 BLEU; FFN shared across
+  encoder and decoder 34.5 (136M); decoder self-attention shared 26.5 (207M); encoder
+  self-attention shared 35.5 (207M). It concludes the FFN is redundant and layer-specific
+  attention is not.
+- Bae, Fisch, Harutyunyan, Ji, Kim, Schuster (2024), "Relaxed Recursive Transformers: Effective
+  Parameter Sharing with Layer-wise LoRA", arXiv 2410.20672. Pretrained decoder LMs converted to
+  cyclic tied layers, then trained on. Gemma accuracy by initialisation: stepwise 51.7, average
+  46.7, random 37.6; full model 60.1. Rank-64 LoRA on stepwise: 51.8. No comparison against more
+  tied blocks at equal storage.
+- Lin, Wang, Zhang, Wang, Xiao, Zhu (2023), "Understanding Parameter Sharing in Transformers",
+  arXiv 2306.09380. Translation, FLOPs reported. At equal parameters sharing lifts BLEU 27.56 to
+  28.27 at about twice the FLOPs; a retuned unshared model reaches 28.62 at the original FLOPs,
+  and the paper attributes the gain largely to better convergence.
+  Reusing a layer four or six times falls below the unshared model of equal storage.
+- Saunshi, Dikkala, Li, Kumar, Reddi (2025), "Reasoning with Latent Thoughts: On the Power of
+  Looped Transformers", arXiv 2502.17416 (read in part). Decoder LM, 1B, depth 24. Perplexity,
+  plain against looped, for 12, 8, 6, 4 unique layers: 8.16 / 7.90, 8.75 / 8.19, 9.25 / 8.42,
+  10.12 / 8.79; unshared 24-layer 7.40. First and last blocks untied: 7.81.
+- Schwethelm, Rückert, Kaissis (2026), "How Much Is One Recurrence Worth? Iso-Depth Scaling Laws
+  for Looped Language Models", arXiv 2604.21106 (read in part). Decoder LMs, 30-98M, untied
+  two-layer ends. At equal FLOPs looped models trail the untied one by 0.03-0.06 nats (two
+  passes) to 0.09-0.12 (eight). A fitted exponent of 0.46 values one reuse at under one unique
+  block.
+- Bae, Kim, Bayat, Kim, Ha, Schuster, Fisch, Harutyunyan, Ji, Courville, Yun (2025),
+  "Mixture-of-Recursions: Learning Dynamic Recursive Depths for Adaptive Token-Level
+  Computation", arXiv 2507.10524 (read in part). Decoder LMs from scratch. At equal FLOPs:
+  unshared 2.7824 nats (315M), two passes 2.8079 (167M), four 2.8781 (98M). The map with unique
+  first and last layers is reported best. Its router picks depth per token, not weights.
+- David Hay, Wolf (2024), "Dynamic Layer Tying for Parameter-Efficient Transformers", arXiv
+  2401.12819. Decoder LM from scratch; a learned tying pattern, one for the whole model, changing
+  during training. WikiText-2 perplexity: learned 49.37, untied 53.57, fixed cycle 51.93,
+  cycle(rev) 52.83, sequence 54.01, permuted layer indices 65.21, shallow model of equal storage
+  54.64.
+- Gong, Lv, Guan, Yan, Wu, Zhang, Huang, Zhao, Yan (2024), "Mixture-of-Modules: Reinventing
+  Transformers as Dynamic Assemblies of Modules", arXiv 2407.06677. GPT-2-sized decoders;
+  per-token routers over banks of attention and feed-forward modules. Validation loss 2.72
+  against 2.81 at equal parameters and about twice the compute; from scratch 2.85 against 2.81.
+  No fixed assembly of the same bank is run.
+- Csordás, Irie, Schmidhuber, Potts, Manning (2024), "MoEUT: Mixture-of-Experts Universal
+  Transformers", arXiv 2405.16039. Decoder LMs, 44M-1B, parameter-matched. Perplexity 18.30
+  against 18.97 at 44M and 10.90 against 11.15 at 1B. A group of two layers repeated is best,
+  one fully shared layer worse, and AABB stacking nearly as poor as no grouping (figure only).
+- Wang, Li (2023), "ResidualTransformer: Residual Low-Rank Learning with Weight-Sharing for
+  Transformer Layers", arXiv 2310.02489. Speech recognition, 18 layers. Word error rate: six
+  shared sets 13.81, three 14.59, one 17.26; unshared 13.28. With a rank-16 residual plus a diagonal per layer:
+  three sets 14.12 (12.2M) against four plain sets 14.28 (12.6M); two sets 14.62 (9.0M) against
+  three plain 14.59 (9.5M).
+- Nouriborji, Rohanian, Kouchaki, Clifton (2022), "MiniALBERT: Model Distillation via
+  Parameter-Efficient Recursive Transformers", arXiv 2210.06425. Masked-LM encoder; a one-layer
+  recursive student distilled from BERT, not built from its weights. GLUE average 78.63 (31M),
+  79.70 with per-recursion adapters (32M); BERT-base 83.81 (110M). No equal-storage comparison
+  against a second shared layer.
+- Verma, Murray, Duh (2025), "Merging Feed-Forward Sublayers for Compressed Transformers", arXiv
+  2501.06126. Pretrained GPT-2 Large; feed-forward units matched across layers, averaged, tied,
+  then fine-tuned. Perplexity 16.16 to 17.27 with a third tied, 18.66 with half, 21.31 with 35 of
+  36. Attention is not merged; no figure before fine-tuning; no tied-from-scratch baseline.
+- Cao, Yang, Zhao (2024), "Head-wise Shareable Attention for Large Language Models", arXiv
+  2402.11819. Pretrained Llama2; attention heads in later layers take the weights of similar
+  earlier heads, without or with post-training. Benchmark average 43.71, then 41.60 with 10% of
+  heads shared and 37.39 with 30%. Attention only; not from scratch.
+- Zhussip, Shopkhoev, Ali, Lefkimmiatis (2025), "Share Your Attention: Transformer Weight Sharing
+  via Matrix-based Dictionary Learning", arXiv 2508.04581 (read in part). Decoder LMs from
+  scratch, 110M-729M, equal depth and width. Attention shared cyclically, about 17% fewer total
+  weights by its parameter counts: WikiText perplexity 76.11 to 78.97, 44.49 to 47.63, 30.88 to
+  32.27. No feed-forward arm.
+- Jaggi (2026), "Tying the Loop -- Tied Expert Layers in Mixture-of-Experts Language Models",
+  arXiv 2606.16825 (read in part). Mixture-of-experts decoder LMs, untied ends. Validation loss:
+  untied 3.432 (488M), experts tied 3.469 (186M), experts and attention tied 3.512 (161M). Tied
+  and widened to equal storage: perplexity 21.95 against 22.62. No attention-only arm.
+- Mikaelyan, Imani, Salvaris, Pathak, Fayyaz (2025), "DeltaLLM: Compress LLMs with Low-Rank
+  Deltas between Shared Weights", arXiv 2501.18596. Pretrained Phi-3.5 and Llama-3.2; later
+  blocks reuse an earlier block's MLP weights plus a trained low-rank delta. Average 0.66 to 0.59
+  at 12% fewer weights. Compared with layer dropping, not with more shared blocks.
+- Zhang, Peng, Wu, Liu, Xiao, Fu, Yuan (2022), "MiniViT: Compressing Vision Transformers with
+  Weight Multiplexing", arXiv 2204.07154. Vision. Swin-T top-1: unshared 81.2 (28M), plain
+  sharing 79.0 (12M), with per-layer transformations 79.2, with distillation 79.8, both 81.4.
+  No attention-only against MLP-only arm.
+- Informal, not peer reviewed: Yozh, Diskin, Borzunov (2022), "Parameter sharing revisited
+  again", a Weights & Biases report. Decoder LMs; width 2048 with three shared sets against
+  narrower unshared models of equal storage. In words only (its curves are charts): adjacent
+  sharing lost to the baseline, cyclic beat adjacent, randomised weight-level sharing trailed the
+  best layer-wise maps.
+
+### Read as abstract only
+
+- Mu and eleven co-authors (2024), "Cross-layer Attention Sharing for Pre-trained Large Language
+  Models", arXiv 2408.01890: sharing attention across layers of pretrained models works poorly
+  without realigning heads.
+- Wang and eight co-authors (2026), "SMELT: Scaling Laws for Compute-Matched MoE Looped
+  Transformers", arXiv 2609.01343: parameter-matched comparisons of looped models mix the gain
+  with extra compute; looping the middle layers still helps with compute and parameters matched.
+- Kirsch (2026), "LSTM-Style Looped Transformers with Shared KV Caches", arXiv 2610.33360: 40.4%
+  fewer weights at nearly equal forward compute, the loss cost of tying smallest at low token
+  budgets.
+
+### Not read
+
+- "Basis Sharing: Cross-Layer Parameter Sharing for Large Language Model Compression", arXiv
+  2410.03765.
+- "Sparse Universal Transformer", arXiv 2310.07096.
+- "Speeding up Deep Model Training by Sharing Weights and Then Unsharing", arXiv 2110.03848.
+- "CR-Net: Scaling Parameter-Efficient Training with Cross-Layer Low-Rank Structure", arXiv
+  2509.18993.
+- "ShishuLM", arXiv 2510.13860.
+- "CHASE: Cache-Hole-Adapted Skip Exit for Looped State-Space Language Models", arXiv 2607.10110.
+- Topics not searched to a source: deep equilibrium models, parameter-allocation networks, soft
+  sharing over template banks. One search for cross-layer sharing ablations on enwik8 or other
+  byte-level models returned none.
+
+### What of this repository's findings is published
+
+| Finding | Status | Nearest sources and what differs |
+|---|---|---|
+| Fixed sharing across modules beats a plain model of equal stored weights (compute not equal) | Published, widely | Takase & Kiyono (21.13 to 19.69 perplexity), MobileLLM, Saunshi et al., Dabre & Fujita, Universal Transformers, MoEUT, Dynamic Layer Tying. In nearly all, the equal-storage plain model is shallower at the same width, not narrower at the same depth; only the informal report (mixed, no numbers) and Jaggi (mixture of experts) use a narrower one. Lin et al. attribute the gain largely to better convergence and match it without the extra compute. |
+| With whole chunks shared in the classic architecture, the gain grows as chunks get fewer (4, 2, 1) | Partly published, evidence conflicting | Same direction against a shallower plain model: Saunshi et al. (gain 0.26, 0.56, 0.83, 1.33 perplexity for 12, 8, 6, 4 unique layers, computed here from its table). Opposite: Lin et al., Takase & Kiyono, Subformer and MoEUT all find one fully shared layer worse than a few. The 4, 2, 1 trend against a narrower plain model: found no source. |
+| Most of the gain appears to come from sharing attention; sharing feed-forward alone shows none | Partly published, sources disagree by setting | Agrees: ALBERT (the drop comes from sharing the FFN), in a masked-LM encoder at equal depth and width with no equal-storage plain model; weakly Subformer. Disagrees: Pires et al. (shared decoder self-attention costs 9 BLEU), DeltaLLM, Verma et al., which share or merge the feed-forward part. The split in an autoregressive model at equal storage: found no source. |
+| A per-token pick among shared chunks loses to the fixed map | Found no source for the comparison | Mixture-of-Modules routes per token over attention and feed-forward banks but runs no fixed map over the same bank. Dynamic Layer Tying learns one pattern for the whole model and reports it ahead of fixed cycle (49.37 against 51.93). Universal Transformers and Mixture-of-Recursions choose depth, not weights; MoEUT has no unrouted shared baseline. |
+| The cyclic map beats some maps drawn at random; own first and last chunks do not help | Partly published | Cyclic ahead of adjacent or reversed maps: MobileLLM, MoEUT, Dynamic Layer Tying, the informal report; no winner in Takase & Kiyono. No clean test against random layer maps was found; the nearest is a permuted-index ablation in Dynamic Layer Tying. Subformer shows no clear help from own first and last layers (27.3 against 27.2 BLEU); Saunshi et al. (7.81 against 7.90) and Mixture-of-Recursions report that they do, at far larger scale. |
+| One chunk with a low-rank correction per module loses to two chunks at equal stored weights | Partly published; the nearest source finds otherwise | The mechanism is published (ResidualTransformer, Relaxed Recursive Transformers, DeltaLLM, MiniALBERT). The only equal-storage test read, ResidualTransformer in speech with rank 16 plus a diagonal, has the low-rank form ahead or level (14.12 against 14.28; 14.62 against 14.59 word error rate). This finding's direction in a language model: found no source. |
+| Fitting a bank to a trained unshared model by matching and averaging weights loses most of what was learned | Partly published, mostly with the opposite outcome | Relaxed Recursive Transformers: averaging without matching is its weakest pretrained start (46.7 against 51.7) yet ends well above tying from scratch (37.6) after further training. Verma et al.: matching, averaging and tying feed-forward sublayers recovers with fine-tuning. Neither merges attention or gives the loss straight after conversion; none finds conversion ending below from-scratch sharing. |
+| At equal compute, sharing attention alone stores about a quarter fewer weights for a small loss (classic) or none measured (modern) | Published in kind, not at this scale or unit | ALBERT: 23-28% fewer weights for -0.7 or +0.1 average score, in a masked-LM encoder. Zhussip et al.: decoder LMs from scratch, about 17% fewer weights for roughly 0.04-0.07 nats per token, computed here from its perplexities. Whole-layer costs at equal compute: Saunshi et al., Schwethelm et al., Mixture-of-Recursions. |
 
 ## The design space and the loop
 

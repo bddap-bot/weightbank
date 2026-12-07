@@ -46,7 +46,13 @@
    "name": "chunks",
    "meaning": "bank size: chunks stored per shared kind",
    "default": 4,
-   "values": [[1, "c1", "1 chunk"], [2, "c2", "2 chunks"], [4, "c4", "4 chunks"], [8, "c8", "8 chunks"]]
+   "values": [
+    [1, "c1", "1 chunk"],
+    [2, "c2", "2 chunks"],
+    [4, "c4", "4 chunks"],
+    [6, "c6", "6 chunks"],
+    [8, "c8", "8 chunks"]
+   ]
   },
   {
    "name": "rank",
@@ -450,12 +456,13 @@
   {
    "id": "sharing-attention-alone-survives-the-modern-architecture",
    "priority": 2,
-   "status": "open",
+   "status": "supported",
    "statement": "The gain from sharing attention alone is not a property of the classic architecture: with rotary positions, root-mean-square norms and a gated feed-forward, eight modules of width 256 that share two attention chunks through the mod map and own their feed-forward weights reach a lower loss than the plain modern model narrowed to width 224, which stores about 1.8% more. In the classic architecture the pair is 0.9913 against 0.9980. Neither modern cell has runs. Supported would make sharing attention and keeping feed-forward the design to carry to a larger model and another dataset; refuted would leave it a finding about the classic setup here.",
    "settle": [
     {
      "lower": {"shared": "attn", "chunks": 2, "steps": 32000, "architecture": "modern"},
-     "higher": {"width": 224, "steps": 32000, "architecture": "modern"}
+     "higher": {"width": 224, "steps": 32000, "architecture": "modern"},
+     "differences": [-0.0123, -0.0136, -0.0139]
     }
    ]
   },
@@ -478,6 +485,43 @@
      "lower": {"steps": 32000},
      "higher": {"shared": "attn", "chunks": 2, "steps": 32000},
      "differences": [-0.0078, -0.0076, -0.0086]
+    }
+   ]
+  },
+  {
+   "id": "sharing-attention-alone-costs-loss-at-equal-compute-in-the-modern-architecture",
+   "priority": 4,
+   "status": "open",
+   "statement": "Sharing attention is not free at equal compute in the modern architecture either: the unshared modern model of eight modules at width 256 reaches a lower loss than the same modules sharing two attention chunks through the mod map, which multiply by the same number of weights per token and store 24.5% fewer (4,865,184 against 6,444,192). In the classic architecture the unshared model is lower at every seed, by 0.008 on average. Both cells have their runs, so the status is computed from them: supported would put a price on the dropped weights, refuted would mean the shared model is the better one outright, and open that three seeds do not separate the two.",
+   "settle": [
+    {
+     "lower": {"steps": 32000, "architecture": "modern"},
+     "higher": {"shared": "attn", "chunks": 2, "steps": 32000, "architecture": "modern"},
+     "differences": [0.0021, 0.0013, -0.0019]
+    }
+   ]
+  },
+  {
+   "id": "sharing-attention-alone-beats-sharing-whole-modules-at-equal-stored-weights",
+   "priority": 2,
+   "status": "open",
+   "statement": "What sharing attention alone adds to published cyclic sharing: at equal stored weights and equal compute, eight modern modules that share two attention chunks and own their feed-forward weights reach a lower loss than eight modules that cycle through six whole chunks, attention and feed-forward together (the mod map over both banks at six chunks, modules seven and eight reusing the chunks of the first two). The two store 4,865,184 and 4,867,064 weights, 0.04% apart, and multiply by the same number of weights per token, so nothing but which weights are shared differs. Cycling whole layers is the published form of fixed sharing; no source read for the report compares it with attention-only sharing at equal stored weights in an autoregressive language model trained from scratch. Supported would make which weights to share a finding of this project; refuted or open would leave the design no better than the published one at its size.",
+   "settle": [
+    {
+     "lower": {"shared": "attn", "chunks": 2, "steps": 32000, "architecture": "modern"},
+     "higher": {"shared": "both", "chunks": 6, "steps": 32000, "architecture": "modern"}
+    }
+   ]
+  },
+  {
+   "id": "one-attention-chunk-for-every-module-costs-loss-at-equal-compute-in-the-modern-architecture",
+   "priority": 3,
+   "status": "open",
+   "statement": "Attention cannot be shared all the way for nothing: the unshared modern model of eight modules at width 256 reaches a lower loss than the same modules all using one attention chunk and owning their feed-forward weights, which store 4,602,016 weights, 28.6% fewer, at the same compute per token. At two attention chunks three seeds do not separate the shared model from the unshared one (0.9814 against 0.9819); this asks whether one chunk is where sharing attention starts to cost. Refuted would say one stored attention chunk was no worse than eight in this model; open, that three seeds show no cost.",
+   "settle": [
+    {
+     "lower": {"steps": 32000, "architecture": "modern"},
+     "higher": {"shared": "attn", "chunks": 1, "steps": 32000, "architecture": "modern"}
     }
    ]
   }
@@ -904,6 +948,43 @@
    "differences": [-0.0049, -0.0102, -0.005],
    "reading": "32000/attn-c2 reached 0.9913 nats per byte with 4,936,448 stored weights at rate 0.002; 32000/plain-w224 reached 0.9980 with 5,012,928 at rate 0.002. Lower minus higher by seed: -0.0049, -0.0102, -0.0050. sharing-attention-alone-beats-a-narrowed-model went from open to supported.",
    "note": "In plain words: eight modules that share two attention chunks through the mod map and own their feed-forward weights beat a plain model narrowed to about the same stored weights. The shared model reaches 0.9913 at rate 0.002 (0.9897, 0.9919, 0.9923) with 4,936,448 stored weights; the plain model of width 224 reaches 0.9980 (0.9946, 1.0021, 0.9973) with 5,012,928, 1.5% more: the shared model is lower at every seed, by 0.0067 on average. The plain model of six modules at width 256, which stores within 512 weights of it, reaches 1.0019 (1.0043, 1.0002, 1.0011), 0.0106 above. Read against the plain curve at equal stored weights, sharing the feed-forward bank alone is on the curve (0.0003 below), sharing the attention bank alone is 0.0055 below at four chunks and 0.0075 below at two, and sharing both at four chunks is 0.0080 below: most of what fixed sharing buys over a narrower model appears to come from the attention bank. Those four gaps are read at four different stored weights, one cell each, so they order the banks and do not measure a share. Stored weights are held equal here and compute is not: the shared model does the arithmetic of the full-width eight-module model, about 1.3 times the width-224 model's multiplications per token, and against the unshared model of its own compute (0.9833 at 6,515,456 weights) it gives up 0.0080 for 24% fewer weights. Held-out losses of the shared runs, on the last 5 MB of enwik8: 0.9817, 0.9853 and 0.9850; the plain cells were trained before that score existed, so the comparison is read on validation loss. What the round does not show: the same comparison in the modern architecture, at one attention chunk, at more steps, or on another dataset; sharing attention across layers is known from published work, so this places where the gain sits in this setup and is not yet something new to offer."
+  },
+  {
+   "hypothesis": "sharing-attention-alone-survives-the-modern-architecture",
+   "lower": {"shared": "attn", "chunks": 2, "steps": 32000, "architecture": "modern"},
+   "higher": {"width": 224, "steps": 32000, "architecture": "modern"},
+   "budget_gpu_hours": 20.0,
+   "estimated_gpu_hours": 7.5,
+   "why": "sharing-attention-alone-survives-the-modern-architecture (priority 2) is the highest-priority open hypothesis with an unfinished comparison that fits 20 GPU-hours; the cheapest is 32000/attn-c2-modern against 32000/plain-w224-modern, estimated at 7.5 GPU-hours.",
+   "runs": [
+    "runs/32000/attn-c2-modern-lr0.001-s0.json",
+    "runs/32000/attn-c2-modern-lr0.001-s1.json",
+    "runs/32000/attn-c2-modern-lr0.001-s2.json",
+    "runs/32000/attn-c2-modern-lr0.002-s0.json",
+    "runs/32000/plain-w224-modern-lr0.00025-s0.json",
+    "runs/32000/plain-w224-modern-lr0.0005-s0.json",
+    "runs/32000/plain-w224-modern-lr0.0005-s1.json",
+    "runs/32000/plain-w224-modern-lr0.0005-s2.json",
+    "runs/32000/plain-w224-modern-lr0.001-s0.json",
+    "runs/32000/plain-w224-modern-lr0.002-s0.json",
+    "runs/8000/attn-c2-modern-lr0.0005-s0.json",
+    "runs/8000/attn-c2-modern-lr0.001-s0.json",
+    "runs/8000/attn-c2-modern-lr0.002-s0.json",
+    "runs/8000/plain-w224-modern-lr0.0005-s0.json",
+    "runs/8000/plain-w224-modern-lr0.001-s0.json",
+    "runs/8000/plain-w224-modern-lr0.002-s0.json"
+   ],
+   "rows": [
+    "32000/attn-c2-modern",
+    "32000/plain-w224-modern",
+    "8000/attn-c2-modern",
+    "8000/plain-w224-modern"
+   ],
+   "gpu_hours": 12.5,
+   "statuses": {"sharing-attention-alone-survives-the-modern-architecture": ["open", "supported"]},
+   "differences": [-0.0123, -0.0136, -0.0139],
+   "reading": "32000/attn-c2-modern reached 0.9814 nats per byte with 4,865,184 stored weights at rate 0.001; 32000/plain-w224-modern reached 0.9946 with 4,952,368 at rate 0.0005. Lower minus higher by seed: -0.0123, -0.0136, -0.0139. sharing-attention-alone-survives-the-modern-architecture went from open to supported.",
+   "note": "In plain words: the gain from sharing attention alone holds in the modern architecture, and the gain measured there is larger (the two pairs also differ in the rates chosen, so the architecture is not isolated as the cause). Eight modern modules that share two attention chunks through the mod map and own their feed-forward weights reach 0.9814 at rate 0.001 (0.9814, 0.9814, 0.9813) with 4,865,184 stored weights; the plain modern model narrowed to width 224 reaches 0.9946 at rate 0.0005 (0.9937, 0.9950, 0.9952) with 4,952,368, 1.8% more: the shared model is lower at every seed, by 0.0133 on average, where the classic pair is 0.0067 apart. Both cells are new runs, so both carry the held-out loss on the last 5 MB of enwik8, which selected nothing: 0.9772, 0.9770 and 0.9793 shared against 0.9935, 0.9943 and 0.9920 plain, shared minus plain -0.0163, -0.0173 and -0.0127. The status is computed on validation loss, as for every older cell. Stored weights are held nearly equal here and compute is not: the shared model multiplies by the weights of the full-width model, about 1.3 times the width-224 model's per token. Against the unshared modern model of its own compute (0.9819 at 6,444,192 weights; 0.9835, 0.9827, 0.9794) the shared model is 0.0005 lower on average, lower at two seeds and higher at one, inside the unshared model's seed spread: three seeds do not separate them, and the shared model stores 24.5% fewer weights. The shared cell chose rate 0.001, the lower of the two rates its long sweep ran (0.002 ended at 0.9833 on seed 0); the plain cell chose 0.0005 with 0.00025, 0.001 and 0.002 also run, and the unshared model of equal compute chose 0.001, likewise the lower of the two it ran. What the round does not show: one attention chunk, more steps, another dataset or a larger model; and sharing attention across layers is published, so the comparison this design still owes is against published cyclic sharing of whole layers at equal stored weights, which is open in the ledger."
   }
  ],
  "cells": [
@@ -919,6 +1000,43 @@
     {"file": "runs/32000/attn-c2-lr0.002-s1.json", "rate": 0.002, "seed": 1, "loss": 0.9919, "seconds": 2532},
     {"file": "runs/32000/attn-c2-lr0.002-s2.json", "rate": 0.002, "seed": 2, "loss": 0.9923, "seconds": 2325},
     {"file": "runs/32000/attn-c2-lr0.004-s0.json", "rate": 0.004, "seed": 0, "loss": 0.9985, "seconds": 4314}
+   ]
+  },
+  {
+   "cell": {"shared": "attn", "chunks": 2, "steps": 32000, "architecture": "modern"},
+   "stored_weights": 4865184,
+   "rate": 0.001,
+   "loss": 0.9814,
+   "seed_sd": 0.0001,
+   "runs": [
+    {
+     "file": "runs/32000/attn-c2-modern-lr0.001-s0.json",
+     "rate": 0.001,
+     "seed": 0,
+     "loss": 0.9814,
+     "seconds": 3466
+    },
+    {
+     "file": "runs/32000/attn-c2-modern-lr0.001-s1.json",
+     "rate": 0.001,
+     "seed": 1,
+     "loss": 0.9814,
+     "seconds": 3452
+    },
+    {
+     "file": "runs/32000/attn-c2-modern-lr0.001-s2.json",
+     "rate": 0.001,
+     "seed": 2,
+     "loss": 0.9813,
+     "seconds": 3656
+    },
+    {
+     "file": "runs/32000/attn-c2-modern-lr0.002-s0.json",
+     "rate": 0.002,
+     "seed": 0,
+     "loss": 0.9833,
+     "seconds": 3350
+    }
    ]
   },
   {
@@ -2112,6 +2230,57 @@
    ]
   },
   {
+   "cell": {"width": 224, "steps": 32000, "architecture": "modern"},
+   "stored_weights": 4952368,
+   "rate": 0.0005,
+   "loss": 0.9946,
+   "seed_sd": 0.0008,
+   "runs": [
+    {
+     "file": "runs/32000/plain-w224-modern-lr0.00025-s0.json",
+     "rate": 0.00025,
+     "seed": 0,
+     "loss": 1.003,
+     "seconds": 3337
+    },
+    {
+     "file": "runs/32000/plain-w224-modern-lr0.0005-s0.json",
+     "rate": 0.0005,
+     "seed": 0,
+     "loss": 0.9937,
+     "seconds": 3788
+    },
+    {
+     "file": "runs/32000/plain-w224-modern-lr0.0005-s1.json",
+     "rate": 0.0005,
+     "seed": 1,
+     "loss": 0.995,
+     "seconds": 3478
+    },
+    {
+     "file": "runs/32000/plain-w224-modern-lr0.0005-s2.json",
+     "rate": 0.0005,
+     "seed": 2,
+     "loss": 0.9952,
+     "seconds": 5833
+    },
+    {
+     "file": "runs/32000/plain-w224-modern-lr0.001-s0.json",
+     "rate": 0.001,
+     "seed": 0,
+     "loss": 0.9967,
+     "seconds": 3616
+    },
+    {
+     "file": "runs/32000/plain-w224-modern-lr0.002-s0.json",
+     "rate": 0.002,
+     "seed": 0,
+     "loss": 1.0004,
+     "seconds": 5274
+    }
+   ]
+  },
+  {
    "cell": {"width": 96, "steps": 32000},
    "stored_weights": 968896,
    "rate": 0.002,
@@ -2155,6 +2324,33 @@
     {"file": "runs/8000/attn-c2-lr0.0005-s0.json", "rate": 0.0005, "seed": 0, "loss": 1.1314, "seconds": 558},
     {"file": "runs/8000/attn-c2-lr0.001-s0.json", "rate": 0.001, "seed": 0, "loss": 1.0833, "seconds": 551},
     {"file": "runs/8000/attn-c2-lr0.002-s0.json", "rate": 0.002, "seed": 0, "loss": 1.06, "seconds": 544}
+   ]
+  },
+  {
+   "cell": {"shared": "attn", "chunks": 2, "steps": 8000, "architecture": "modern"},
+   "stored_weights": 4865184,
+   "runs": [
+    {
+     "file": "runs/8000/attn-c2-modern-lr0.0005-s0.json",
+     "rate": 0.0005,
+     "seed": 0,
+     "loss": 1.0595,
+     "seconds": 1364
+    },
+    {
+     "file": "runs/8000/attn-c2-modern-lr0.001-s0.json",
+     "rate": 0.001,
+     "seed": 0,
+     "loss": 1.0447,
+     "seconds": 884
+    },
+    {
+     "file": "runs/8000/attn-c2-modern-lr0.002-s0.json",
+     "rate": 0.002,
+     "seed": 0,
+     "loss": 1.0449,
+     "seconds": 833
+    }
    ]
   },
   {
@@ -2980,6 +3176,33 @@
      "seed": 0,
      "loss": 1.0648,
      "seconds": 353
+    }
+   ]
+  },
+  {
+   "cell": {"width": 224, "steps": 8000, "architecture": "modern"},
+   "stored_weights": 4952368,
+   "runs": [
+    {
+     "file": "runs/8000/plain-w224-modern-lr0.0005-s0.json",
+     "rate": 0.0005,
+     "seed": 0,
+     "loss": 1.0714,
+     "seconds": 1021
+    },
+    {
+     "file": "runs/8000/plain-w224-modern-lr0.001-s0.json",
+     "rate": 0.001,
+     "seed": 0,
+     "loss": 1.0715,
+     "seconds": 887
+    },
+    {
+     "file": "runs/8000/plain-w224-modern-lr0.002-s0.json",
+     "rate": 0.002,
+     "seed": 0,
+     "loss": 1.0684,
+     "seconds": 933
     }
    ]
   },
