@@ -10,10 +10,10 @@ from dataclasses import dataclass
 from statistics import fmean
 from typing import Any
 
-from weightbank import report, train
+from weightbank import memory, report, train
 from weightbank.configs import model_config, rate_source
 from weightbank.ledger import ABANDONED, OPEN, SIDES, STEPS, Cell, Ledger
-from weightbank.sweep import Stuck, least_steps, protocol
+from weightbank.sweep import LONG_STEPS, Stuck, least_steps, protocol
 
 FREE_MIB = 4096
 POLL_SECONDS = 60
@@ -136,6 +136,13 @@ def lacking(ledger: Ledger, entry: dict[str, Any]) -> list[train.Plan]:
     ]
 
 
+def unmeasured(ledger: Ledger, entry: dict[str, Any]) -> list[str]:
+    measured = memory.read()
+    cells = [row.cell for row in report.lead_cells(ledger, LONG_STEPS)]
+    cells += [cell for cell in sides(ledger, entry) if cell[STEPS] == LONG_STEPS and report.leads(ledger, cell)]
+    return [name for name in dict.fromkeys(ledger.name(cell) for cell in cells) if name not in measured]
+
+
 def wait_for_gpu() -> None:
     while True:
         free = int(
@@ -226,6 +233,10 @@ def main() -> None:
         print(f"no open hypothesis has an unfinished comparison that fits {arguments.gpu_hours:g} GPU-hours")
         return
     print(json.dumps(entry, indent=1), flush=True)
+    unknown = unmeasured(ledger, entry)
+    if unknown:
+        wait_for_gpu()
+        subprocess.run([sys.executable, "-m", "weightbank.memory", *unknown], check=True)
     stuck = None
     while stuck is None:
         try:

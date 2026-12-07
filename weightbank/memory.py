@@ -41,7 +41,7 @@ def measure(name: str, device: torch.device) -> Memory:
     torch.cuda.empty_cache()
     before = torch.cuda.memory_allocated(device)
     model = Transformer(config(name)).to(device)
-    weights = torch.cuda.memory_allocated(device) - before
+    weights = sum(weight.numel() * weight.element_size() for weight in model.parameters())
     model.eval()
     window, batch = (inference(model, size, device) - before for size in (1, EVAL_BATCH))
     model.train()
@@ -54,7 +54,7 @@ def measure(name: str, device: torch.device) -> Memory:
 
 
 def read(path: Path = PATH) -> dict[str, Memory]:
-    return {name: Memory(**fields) for name, fields in json.loads(path.read_text()).items()}
+    return {name: Memory(**fields) for name, fields in json.loads(path.read_text()).items()} if path.exists() else {}
 
 
 def main() -> None:
@@ -64,7 +64,7 @@ def main() -> None:
     parser.add_argument("cells", nargs="+", help="cell names, as the ledger's axes spell them")
     arguments = parser.parse_args()
     device = torch.device("cuda")
-    measured = read() if PATH.exists() else {}
+    measured = read()
     # The first pass in a process allocates library workspaces that stay; they are no cell's.
     measure(arguments.cells[0], device)
     for name in arguments.cells:

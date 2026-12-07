@@ -9,7 +9,7 @@ from typing import Any
 
 import pytest
 
-from weightbank import loop, report, train
+from weightbank import loop, memory, report, train
 from weightbank.ledger import OPEN, PATH, REFUTED, STEPS, SUPPORTED, Cell, Ledger
 from weightbank.train import Plan, Run
 
@@ -326,3 +326,37 @@ def test_a_cell_that_borrows_a_rate_not_chosen_yet_is_planned_through_the_cell_i
     made = ledger(hypothesis("more-modules", 1, (mod, drawn)))
     assert loop.hours(made, made.cell(drawn)) == pytest.approx(2 * 32000 * 0.2 / 3600)
     assert loop.plans(made, made.cell(drawn)) == [Plan("both-drawn-d1-l16-modern", seed, 32000, 5e-4) for seed in (0, 1, 2)]
+
+
+def test_a_round_measures_the_memory_its_report_will_list_before_the_first_training_step(monkeypatch: pytest.MonkeyPatch) -> None:
+    modern: Cell = {"shared": "attn", "chunks": 2, STEPS: 32000, "architecture": "modern"}
+    ran: list[str] = []
+    measured: list[list[str]] = []
+    for seed in (0, 1, 2):
+        record(Plan("modern", seed, 32000, 1e-3), 1.0)
+        record(Plan("both-modern", seed, 32000, 1e-3), 1.0)
+    memory.PATH.write_text(json.dumps({"both-modern": asdict(memory.Memory(1, 2, 3, 4))}))
+
+    def fake(command: list[str], check: bool, **_: Any) -> subprocess.CompletedProcess[str]:
+        if command[0] == "nvidia-smi":
+            return subprocess.CompletedProcess(command, 0, stdout="8000\n")
+        ran.append(command[2])
+        if command[2] == "weightbank.memory":
+            measured.append(command[3:])
+            found = {**memory.read(), **{name: memory.Memory(1, 2, 3, 4) for name in command[3:]}}
+            memory.PATH.write_text(json.dumps({name: asdict(one) for name, one in found.items()}))
+        else:
+            plan = Plan(command[3], int(command[5]), int(command[7]), float(command[9]))
+            record(plan, 1.1 + abs(plan.peak_rate - 1e-3) + plan.seed / 100 + (plan.steps == 8000))
+        return subprocess.CompletedProcess(command, 0)
+
+    def listing(ledger: Ledger) -> None:
+        report.memory_table(ledger, memory.read(), report.lead_cells(ledger, 32000))
+
+    monkeypatch.setattr(subprocess, "run", fake)
+    monkeypatch.setattr(report, "main", listing)
+    monkeypatch.setattr("sys.argv", ["loop", "--gpu-hours", "12"])
+    ledger(hypothesis("wanted", 1, (modern, TWO))).write()
+    loop.main()
+    assert ran[0] == "weightbank.memory" and measured == [["modern", "attn-c2-modern"]] and len(ran) == 8
+    assert "reading" in Ledger.read().rounds[0]

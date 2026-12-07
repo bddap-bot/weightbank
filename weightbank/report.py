@@ -878,9 +878,12 @@ def map_spread(ledger: Ledger, steps: int) -> str:
     return "\n\n".join(sentences) or "No map but the mod map has runs."
 
 
+def leads(ledger: Ledger, cell: Cell) -> bool:
+    return cell[ARCHITECTURE] != ledger.axis(ARCHITECTURE).default and not other_map(cell)
+
+
 def lead_cells(ledger: Ledger, steps: int) -> list[Row]:
-    classic = ledger.axis(ARCHITECTURE).default
-    return [row for row in later_cells(ledger, steps) if row.cell[ARCHITECTURE] != classic and not other_map(row.cell)]
+    return [row for row in later_cells(ledger, steps) if leads(ledger, row.cell)]
 
 
 def runs_of(ledger: Ledger, row: Row) -> list[Run]:
