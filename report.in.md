@@ -63,10 +63,11 @@ layers, the cyclic map, sharing attention alone and what it costs at equal compu
 fewer weights, are each published (the section "Prior art"), at larger scales
 than this one. This repository adds measurements of them in one small byte-level model, on
 one dataset, at one size, and nothing yet that a reader could not take from a published
-method. The comparison that could change that is open in the ledger: whether sharing
-attention alone beats the published cyclic sharing of whole layers at equal stored weights
-and equal compute
-(`sharing-attention-alone-beats-sharing-whole-modules-at-equal-stored-weights`).
+method. The comparison that could change that has been run once and did not settle: against
+the published cyclic sharing of whole layers at equal stored weights and equal compute,
+sharing attention alone ends lower at two seeds and not at the third (round 20, below).
+A harder form of it is open in the ledger
+(`one-attention-chunk-beats-six-whole-chunks-that-store-more`).
 
 The pair to judge sharing by holds compute equal. In the modern architecture, eight modules
 at width 256 that each own their weights store 6,444,192 weights and reach 0.9819 nats per
@@ -168,6 +169,18 @@ classic pair shows a cost at every seed, 0.008 on average. Neither cell of the m
 was run at a rate below the one it chose at the long budget. On the GPU the shared model
 holds 19 MiB of weights against the unshared model's 25; a batch of 256 windows and a
 training step peak within 1% of the unshared model's (the table under "GPU memory").
+
+Round 20 set that design against the published form of fixed sharing at its own size:
+eight modern modules cycling through six whole chunks, attention and feed-forward
+together, which store 4,867,064 weights, 0.04% more, and compute the same. They reach
+0.9847 (0.9859, 0.9872, 0.9811) against the attention-only model's 0.9814 (0.9814, 0.9814,
+0.9813). Attention-only sharing is lower at two seeds, by 0.0045 and 0.0058, and 0.0002
+higher at the third, and on the held-out loss the same two seeds are below and the same one above
+(-0.0048, -0.0040, +0.0018). The seeds disagree, so the hypothesis stays open: the average difference, 0.0034,
+is about the six-chunk model's own seed spread. This round does not show that which
+weights are shared matters at equal stored weights. On validation loss the attention-only
+model's seeds lie far closer together (within 0.0002, against 0.006); on the held-out loss
+they do not (within 0.002, against 0.005), so that is not a finding either.
 
 The fixed map is not new: sending module i to chunk i mod N is the cycle strategy of Takase
 and Kiyono (2021, "Lessons on Parameter Sharing across Layers in Transformers",

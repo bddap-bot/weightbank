@@ -34,5 +34,11 @@
   "inference_window_bytes": 31672832,
   "inference_batch_bytes": 461663232,
   "training_bytes": 1755388928
+ },
+ "both-c6-modern": {
+  "weights_bytes": 19468256,
+  "inference_window_bytes": 31006720,
+  "inference_batch_bytes": 560293888,
+  "training_bytes": 1994995712
  }
 }
