@@ -40,5 +40,11 @@
   "inference_window_bytes": 31006720,
   "inference_batch_bytes": 560293888,
   "training_bytes": 1994995712
+ },
+ "attn-c1-modern": {
+  "weights_bytes": 18408064,
+  "inference_window_bytes": 29084672,
+  "inference_batch_bytes": 527692288,
+  "training_bytes": 1984744448
  }
 }

@@ -66,8 +66,9 @@ one dataset, at one size, and nothing yet that a reader could not take from a pu
 method. The comparison that could change that has been run once and did not settle: against
 the published cyclic sharing of whole layers at equal stored weights and equal compute,
 sharing attention alone ends lower at two seeds and not at the third (round 20, below).
-A harder form of it is open in the ledger
-(`one-attention-chunk-beats-six-whole-chunks-that-store-more`).
+A harder form of it, one attention chunk against the same whole chunks, lost at every seed
+(round 21): of the two bank sizes tried, two attention chunks is the one that three seeds did not
+separate from the unshared model, and at that size it is not shown to be better than the published form.
 
 The pair to judge sharing by holds compute equal. In the modern architecture, eight modules
 at width 256 that each own their weights store 6,444,192 weights and reach 0.9819 nats per
@@ -181,6 +182,18 @@ is about the six-chunk model's own seed spread. This round does not show that wh
 weights are shared matters at equal stored weights. On validation loss the attention-only
 model's seeds lie far closer together (within 0.0002, against 0.006); on the held-out loss
 they do not (within 0.002, against 0.005), so that is not a finding either.
+
+Round 21 took attention-only sharing to one chunk for all eight modules, 4,602,016 stored
+weights, and it lost. It reaches 0.9932 (0.9922, 0.9923, 0.9951): above the six whole
+chunks, which store 5.8% more, at every seed, by 0.0063, 0.0051 and 0.0140, and above the
+unshared model of its compute at every seed, by 0.0113 on average, for 28.6% fewer stored
+weights. Against two attention chunks the last chunk saved 5.4% of the stored weights and
+cost 0.0118. So at three seeds, on this data and at this size, storing attention once
+costs loss, where two chunks for eight modules were not separated from the unshared model.
+The one-chunk cell chose the higher of the two rates it ran at the long budget. It is still
+no worse than narrowing: the plain model narrowed to width 224 stores 7.6% more than the
+one-chunk model and ends 0.0014 above it on average, 0.0001 to 0.0027 by seed, while
+computing less.
 
 The fixed map is not new: sending module i to chunk i mod N is the cycle strategy of Takase
 and Kiyono (2021, "Lessons on Parameter Sharing across Layers in Transformers",
