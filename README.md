@@ -198,7 +198,8 @@ Each round of `python -m weightbank.loop --gpu-hours H` takes the open hypothese
 unfinished comparison, lowest priority number first and ledger order among equals, and
 picks the first that has a comparison whose estimated cost is at most H GPU-hours, at its
 cheapest such comparison. It trains what the two cells lack (a cell that has its runs costs
-nothing), then rewrites the ledger, the report and the chart. With no such hypothesis it
+nothing), seed by seed across the two, so a round cut short holds at most one seed without
+its pair, then rewrites the ledger, the report and the chart. With no such hypothesis it
 trains nothing. Steering is editing: change a priority, or add a hypothesis with the cells
 that would settle it. [report.md](report.md) states the cost estimate and shows the axes,
 the hypotheses with their evidence, and every round.

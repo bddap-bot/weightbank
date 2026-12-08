@@ -53,6 +53,21 @@ def ledger(*hypotheses: dict[str, Any]) -> Ledger:
     return made
 
 
+def trainer(monkeypatch: pytest.MonkeyPatch) -> list[Plan]:
+    trained: list[Plan] = []
+
+    def fake(command: list[str], check: bool, **_: Any) -> subprocess.CompletedProcess[str]:
+        if command[0] == "nvidia-smi":
+            return subprocess.CompletedProcess(command, 0, stdout="8000\n")
+        plan = Plan(command[3], int(command[5]), int(command[7]), float(command[9]))
+        trained.append(plan)
+        record(plan, 1.1 + abs(plan.peak_rate - 1e-3) + plan.seed / 100 + (plan.steps == 8000), seconds=1800.0)
+        return subprocess.CompletedProcess(command, 0)
+
+    monkeypatch.setattr(subprocess, "run", fake)
+    return trained
+
+
 def test_the_cost_of_a_cell_is_its_protocol_at_the_speed_of_the_nearest_tried_cell() -> None:
     record(Plan("full", 0, 8000, 1e-3), 1.3, seconds=4000.0)
     made = ledger()
@@ -126,18 +141,8 @@ def test_the_highest_priority_open_hypothesis_that_fits_is_chosen_at_its_cheapes
 
 
 def test_a_round_trains_what_the_comparison_lacks_and_records_what_changed(monkeypatch: pytest.MonkeyPatch) -> None:
-    trained: list[Plan] = []
-
-    def fake(command: list[str], check: bool, **_: Any) -> subprocess.CompletedProcess[str]:
-        if command[0] == "nvidia-smi":
-            return subprocess.CompletedProcess(command, 0, stdout="8000\n")
-        plan = Plan(command[3], int(command[5]), int(command[7]), float(command[9]))
-        trained.append(plan)
-        record(plan, 1.1 + abs(plan.peak_rate - 1e-3) + plan.seed / 100 + (plan.steps == 8000), seconds=1800.0)
-        return subprocess.CompletedProcess(command, 0)
-
+    trained = trainer(monkeypatch)
     reported: list[bool] = []
-    monkeypatch.setattr(subprocess, "run", fake)
     monkeypatch.setattr(report, "main", lambda ledger: reported.append(True))
     monkeypatch.setattr("sys.argv", ["loop", "--gpu-hours", "12"])
     ledger(hypothesis("wanted", 1, (CORRECTED, TWO)), hypothesis("other", 2, (TWO, CORRECTED))).write()
@@ -162,6 +167,24 @@ def test_a_round_trains_what_the_comparison_lacks_and_records_what_changed(monke
     assert reported == [True]
     loop.main()
     assert len(Ledger.read().rounds) == 1 and len(trained) == 7
+
+
+def test_a_round_that_lacks_both_cells_trains_them_seed_by_seed(monkeypatch: pytest.MonkeyPatch) -> None:
+    trained = trainer(monkeypatch)
+    monkeypatch.setattr(report, "main", lambda ledger: None)
+    monkeypatch.setattr("sys.argv", ["loop", "--gpu-hours", "12"])
+    one: Cell = {"shared": "both", "chunks": 1, STEPS: 32000}
+    ledger(hypothesis("wanted", 1, (CORRECTED, one))).write()
+    loop.main()
+    cells = ("both-c1", "both-c1-r24")
+    assert trained == [
+        *(
+            plan
+            for cell in cells
+            for plan in (*(Plan(cell, 0, 8000, rate) for rate in (5e-4, 1e-3, 2e-3)), *(Plan(cell, 0, 32000, rate) for rate in (5e-4, 1e-3)))
+        ),
+        *(Plan(cell, seed, 32000, 1e-3) for seed in (1, 2) for cell in cells),
+    ]
 
 
 def test_a_comparison_that_cannot_finish_is_abandoned_and_the_next_round_moves_on(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -234,20 +257,11 @@ def test_a_round_refuses_a_cell_the_model_cannot_build_before_recording_it(monke
 
 
 def test_a_round_whose_report_fails_stays_unfinished_and_resumes_at_the_report(monkeypatch: pytest.MonkeyPatch) -> None:
-    trained: list[Plan] = []
-
-    def fake(command: list[str], check: bool, **_: Any) -> subprocess.CompletedProcess[str]:
-        if command[0] == "nvidia-smi":
-            return subprocess.CompletedProcess(command, 0, stdout="8000\n")
-        plan = Plan(command[3], int(command[5]), int(command[7]), float(command[9]))
-        trained.append(plan)
-        record(plan, 1.1 + abs(plan.peak_rate - 1e-3) + plan.seed / 100 + (plan.steps == 8000), seconds=1800.0)
-        return subprocess.CompletedProcess(command, 0)
+    trained = trainer(monkeypatch)
 
     def failing(ledger: Ledger) -> None:
         raise ValueError("the chart cannot be drawn")
 
-    monkeypatch.setattr(subprocess, "run", fake)
     monkeypatch.setattr(report, "main", failing)
     monkeypatch.setattr("sys.argv", ["loop", "--gpu-hours", "12"])
     ledger(hypothesis("wanted", 1, (CORRECTED, TWO)), hypothesis("next", 2, (SHARED, TWO))).write()

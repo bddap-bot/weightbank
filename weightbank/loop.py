@@ -127,13 +127,17 @@ def complete(ledger: Ledger, cell: Cell) -> bool:
 
 def lacking(ledger: Ledger, entry: dict[str, Any]) -> list[train.Plan]:
     ledger.refresh(train.RUNS)
-    return [
-        plan
-        for cell in reversed(sides(ledger, entry))
-        if not complete(ledger, cell)
-        for plan in plans(ledger, cell)
-        if not plan.path.exists()
-    ]
+    # A comparison is read seed against seed, so a round cut short should hold at most one seed without its pair.
+    return sorted(
+        (
+            plan
+            for cell in reversed(sides(ledger, entry))
+            if not complete(ledger, cell)
+            for plan in plans(ledger, cell)
+            if not plan.path.exists()
+        ),
+        key=lambda plan: plan.seed,
+    )
 
 
 def unmeasured(ledger: Ledger, entry: dict[str, Any]) -> list[str]:
