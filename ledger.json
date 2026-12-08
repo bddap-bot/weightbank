@@ -51,7 +51,8 @@
     [2, "c2", "2 chunks"],
     [4, "c4", "4 chunks"],
     [6, "c6", "6 chunks"],
-    [8, "c8", "8 chunks"]
+    [8, "c8", "8 chunks"],
+    [12, "c12", "12 chunks"]
    ]
   },
   {
@@ -537,6 +538,18 @@
      "lower": {"shared": "attn", "chunks": 1, "steps": 32000, "architecture": "modern"},
      "higher": {"shared": "both", "chunks": 6, "steps": 32000, "architecture": "modern"},
      "differences": [0.0063, 0.0051, 0.014]
+    }
+   ]
+  },
+  {
+   "id": "sharing-attention-alone-beats-sharing-whole-modules-at-sixteen-modules",
+   "priority": 2,
+   "status": "open",
+   "statement": "The pair whose seeds disagreed at eight modules, at twice the depth: sixteen modern modules that share four attention chunks through the mod map and own their feed-forward weights reach a lower loss than sixteen modules cycling through twelve whole chunks. The two store 9,598,784 and 9,602,544 weights, 0.04% apart, three quarters of the unshared sixteen-module model's 12,756,800, and compute the same per token. At eight modules attention-only sharing was lower at two seeds and 0.0002 higher at the third. Supported would be the first result here, at three seeds and one size, on something no source read for the report compares: which weights to share. Refuted would leave the design no better than cycling whole layers, and open, not shown better. Neither cell has runs. The loop prices the pair at 18.7 GPU-hours, and its estimates for the modern architecture have run up to 2.2 times over.",
+   "settle": [
+    {
+     "lower": {"shared": "attn", "modules": 16, "steps": 32000, "architecture": "modern"},
+     "higher": {"shared": "both", "chunks": 12, "modules": 16, "steps": 32000, "architecture": "modern"}
     }
    ]
   }

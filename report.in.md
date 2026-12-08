@@ -55,20 +55,26 @@ weights across modules through a fixed map, keep every module's feed-forward wei
 own, and use no router. In the modern architecture at eight modules of width 256, two
 attention chunks store 4,865,184 weights, 75.5% of the unshared model's 6,444,192, at the
 unshared model's compute per token. At that compute three seeds do not separate it from the unshared model
-(0.9814 against 0.9819, the seeds not separated), and at that storage it ends 0.013 below
+(0.9814 against 0.9819), and at that storage it ends 0.013 below
 the plain model narrowed to width 224 on average and below it at every seed, while doing
 about 1.3 times the narrowed model's multiplications per token. So it is a way to store a quarter fewer weights,
-not a way to compute less. What of it is prior art: all of its parts. Fixed sharing across
+not a way to compute less. What of it is prior art: each of its parts, in kind. Fixed sharing across
 layers, the cyclic map, sharing attention alone and what it costs at equal compute, a small loss or none for
 fewer weights, are each published (the section "Prior art"), at larger scales
-than this one. This repository adds measurements of them in one small byte-level model, on
+than this one and in settings that do not all agree. This repository adds measurements of them in one small byte-level model, on
 one dataset, at one size, and nothing yet that a reader could not take from a published
 method. The comparison that could change that has been run once and did not settle: against
-the published cyclic sharing of whole layers at equal stored weights and equal compute,
+the published cyclic sharing of whole layers at stored weights 0.04% apart and equal compute,
 sharing attention alone ends lower at two seeds and not at the third (round 20, below).
-A harder form of it, one attention chunk against the same whole chunks, lost at every seed
+A harder form of it, one attention chunk, which stores 5.4% fewer weights, against the same
+whole chunks, lost at every seed
 (round 21): of the two bank sizes tried, two attention chunks is the one that three seeds did not
-separate from the unshared model, and at that size it is not shown to be better than the published form.
+separate from the unshared model, and at that size it is not shown to be better than the published form. So the
+answer today is no: the design beats a narrowed model of its storage and is not separated
+from the unshared model of its compute, and nothing in it is shown that others could not
+already take from published work. What could still change that is in the ledger as an open
+hypothesis, the same pair at sixteen modules
+(`sharing-attention-alone-beats-sharing-whole-modules-at-sixteen-modules`).
 
 The pair to judge sharing by holds compute equal. In the modern architecture, eight modules
 at width 256 that each own their weights store 6,444,192 weights and reach 0.9819 nats per
