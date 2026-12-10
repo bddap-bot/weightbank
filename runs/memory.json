@@ -46,5 +46,17 @@
   "inference_window_bytes": 29084672,
   "inference_batch_bytes": 527692288,
   "training_bytes": 1984744448
+ },
+ "attn-l16-modern": {
+  "weights_bytes": 38395136,
+  "inference_window_bytes": 59143168,
+  "inference_batch_bytes": 578640384,
+  "training_bytes": 3870062592
+ },
+ "both-c12-l16-modern": {
+  "weights_bytes": 38410176,
+  "inference_window_bytes": 59758592,
+  "inference_batch_bytes": 677314560,
+  "training_bytes": 3893798912
  }
 }

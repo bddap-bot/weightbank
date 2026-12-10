@@ -94,6 +94,13 @@ DRAW_CLEAR = 3
 LEGEND_WRAP = 76
 LAST_STRETCHES = (2000, 500)
 LEGEND_COLUMNS = 2
+ABOVE_LEGEND = 4.6
+LEGEND_LINE = 0.19
+LEGEND_GAP = 0.3
+BELOW_LEGEND = 0.45
+TITLE_DROP = 0.13
+WIDEST_PLAIN = 7.4
+HEADROOM = 1.25
 
 
 @dataclass
@@ -1089,7 +1096,7 @@ def panel(
         summary = summaries[name]
         if low <= summary.stored / 1e6 <= high:
             axes.annotate(str(chunks), (summary.stored / 1e6, summary.loss), xytext=(DODGE.get(name, 0) - 9, -4), textcoords="offset points", color=INK, fontsize=10, ha="right")
-    ticks = [tick for tick in (1, 2, 3, 4, 5, 6) if low <= tick <= high]
+    ticks = [tick for tick in (1, 2, 3, 4, 5, 6, 8, 10, 12, 16) if low <= tick <= high]
     axes.set_xticks(ticks, [str(tick) for tick in ticks])
     axes.set_xticks([], minor=True)
     axes.set_xlabel("stored weights (millions, log scale)", color=MUTED)
@@ -1102,16 +1109,20 @@ def panel(
         axes.spines[side].set_color(GRID)
 
 
+def widest(later: Sequence[Mark]) -> float:
+    return max([WIDEST_PLAIN, *(HEADROOM * row.stored_weights / 1e6 for mark in later for row in mark.rows)])
+
+
 def chart(budget: Budget, ledger: Ledger) -> None:
     later = marks(ledger, later_cells(ledger, budget.steps))
-    figure, (whole, detail) = plt.subplots(1, 2, figsize=(13, 6.4), dpi=160, facecolor=SURFACE, width_ratios=(1, 1.25))
-    panel(whole, budget, later, ledger, 0.85, 7.4, fan=False)
+    figure, (whole, detail) = plt.subplots(1, 2, figsize=(13, ABOVE_LEGEND), dpi=160, facecolor=SURFACE, width_ratios=(1, 1.25))
+    panel(whole, budget, later, ledger, 0.85, widest(later), fan=False)
     panel(detail, budget, later, ledger, 3.0, 7.0, fan=True)
     for axes in (whole, detail):
         axes.set_ylabel("validation loss (nats per byte)", color=MUTED)
     whole.set_title("every size", color=MUTED, fontsize=10, loc="left")
     detail.set_title("3 to 7 million stored weights", color=MUTED, fontsize=10, loc="left")
-    figure.suptitle(
+    title = figure.suptitle(
         f"Validation loss against stored weights, enwik8, {budget.steps:,} steps, {len(SEEDS)} seeds (points and lines: mean; bars and bands: lowest to highest)",
         color=INK,
         fontsize=12,
@@ -1122,10 +1133,16 @@ def chart(budget: Budget, ledger: Ledger) -> None:
     labels = [textwrap.fill(label, LEGEND_WRAP) for label in labels]
     lines = sum(label.count("\n") + 1 for label in labels)
     architecture = ledger.axis(ARCHITECTURE)
-    figure.legend(handles, labels, loc="lower center", bbox_to_anchor=(0.5, 0.07), ncol=LEGEND_COLUMNS, frameon=False, labelcolor=INK, fontsize=9)
+    below = BELOW_LEGEND + LEGEND_GAP + LEGEND_LINE * math.ceil(lines / LEGEND_COLUMNS)
+    height = ABOVE_LEGEND + below
+    figure.set_figheight(height)
+    title.set_y(1 - TITLE_DROP / height)
+    figure.legend(
+        handles, labels, loc="lower center", bbox_to_anchor=(0.5, BELOW_LEGEND / height), ncol=LEGEND_COLUMNS, frameon=False, labelcolor=INK, fontsize=9
+    )
     figure.text(
         0.5,
-        0.008,
+        0.07 / height,
         "The fixed map at 4 chunks and the three points with both kinds picked per token store the same weights to within 1.2% and are drawn side by side.\n"
         f"A star, or past {len(LATER_COLORS)} cells another filled shape, is drawn just right of its stored weights; in the enlarged panel the small marks of several draws are spread out to its left, the first the legend names nearest.\n"
         f"Lines and every point whose label names no architecture are the {architecture.words[architecture.default]};"
@@ -1134,7 +1151,7 @@ def chart(budget: Budget, ledger: Ledger) -> None:
         fontsize=9,
         ha="center",
     )
-    figure.tight_layout(rect=(0, 0.095 + 0.028 * math.ceil(lines / LEGEND_COLUMNS), 1, 0.96))
+    figure.tight_layout(rect=(0, below / height, 1, 1 - 0.26 / height))
     figure.savefig(CHART, facecolor=SURFACE)
     plt.close(figure)
     lead = lead_cells(ledger, budget.steps)

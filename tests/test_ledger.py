@@ -57,7 +57,7 @@ def test_names_are_the_tags_of_what_differs_from_the_default() -> None:
         with pytest.raises(ValueError):
             ledger.parse(wrong, 8000)
     with pytest.raises(ValueError):
-        ledger.cell({"chunks": 3})
+        ledger.cell({"chunks": 5})
     with pytest.raises(ValueError):
         ledger.cell({"depth": 3})
 

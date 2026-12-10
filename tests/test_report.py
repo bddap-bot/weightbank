@@ -205,6 +205,16 @@ def test_draws_of_one_cell_share_a_legend_entry_that_names_each_draw() -> None:
     assert len({mark.color for mark in found}) == 3
 
 
+def test_the_chart_reaches_past_the_largest_later_cell_and_never_ends_short_of_the_plain_curves() -> None:
+    assert report.widest([]) == report.WIDEST_PLAIN
+    ledger = with_rows((MOD, [1.0, 1.0, 1.0]))
+    ledger.rows[0].stored_weights = 9_600_000
+    found = report.marks(ledger, report.later_cells(ledger, LONG_STEPS))
+    assert report.widest(found) == pytest.approx(12.0)
+    ledger.rows[0].stored_weights = 3_000_000
+    assert report.widest(found) == report.WIDEST_PLAIN
+
+
 def test_more_later_cells_than_colours_are_told_apart_by_shape() -> None:
     cells = [modern({"modules": modules}) for modules in (1, 2, 4, 6, 16)] + [modern({"width": width}) for width in (96, 128, 160, 184, 192, 224)]
     assert len(cells) > len(report.LATER_COLORS)
