@@ -705,6 +705,27 @@ every 500 steps, the lead of each module's mod-map chunk over its best other chu
 
 {{moved-maps}}
 
+Round 23 trained it: eight modern modules sharing two attention chunks, against the same
+cell with the mod map kept fixed. The map moved at every seed and the loss did not: 0.9815
+(0.9815, 0.9815, 0.9816) against 0.9814 (0.9814, 0.9814, 0.9813), movable minus fixed
++0.0001, +0.0001 and +0.0003. Both cells' seeds lie within 0.0001 of their means, so by the
+ledger's rule `a-map-training-can-reorder-from-the-mod-map-beats-the-mod-map` is refuted;
+in size the two are level, and on the held-out loss neither is ahead (+0.0015, -0.0002,
+-0.0008). The moves were the same in kind at every seed. The leads of the first two modules,
+2 at the start, fell to nothing within the first 5,000 steps and the third module's by step
+11,000. The second module then preferred the first module's chunk outright for some
+thousands of steps before coming back to a tie, and the three modules crossed the tie back
+and forth 1,075, 797 and 891 times in the three runs, the first module until about step
+22,000 to 25,000 and the third to the end. The second module spent 83% to 84% of
+training on the first module's chunk, the first module 10% to 13% on the other chunk, the
+third under 1%, and every run ended on the map 0 0 0 1 0 1 0 1 where the mod map is
+0 1 0 1 0 1 0 1. The fourth module's lead fell slowly without reaching nothing, and the
+last four modules' leads grew to between 2.9 and 7.3. So the signal moves the early
+modules and holds the last four to the mod map, and a model whose first three modules
+compute with one attention chunk for 70% to 73% of training ends at the mod map's loss. Whether the map it
+settled near is the better or the worse map when fixed from the first step is not trained
+here, and neither is a different starting lead or a rule against crossing back.
+
 At this learning rate the map matters, and by more than the training seed does: the six
 maps' means, the mod map's among them, have a standard deviation of 0.0084, against 0.0016
 on average across the three seeds of one map (0.0087 and 0.0015 over the mod map and the

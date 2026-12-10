@@ -604,12 +604,13 @@
   {
    "id": "a-map-training-can-reorder-from-the-mod-map-beats-the-mod-map",
    "priority": 1,
-   "status": "open",
+   "status": "refuted",
    "statement": "A map that starts as the mod map and can be reordered by training ends below the mod map kept fixed. Eight modern modules share two attention chunks and own their feed-forward weights, as in the design the report describes; the movable cell keeps a score per module and chunk, starts them so that the map is the mod map, and lets training move them. It stores exactly the fixed cell's 4,865,184 weights, since a trained map is eight chunk numbers, and trains at the fixed cell's learning rate. By construction it is the fixed model at the first step and trains exactly as the fixed model, bit for bit, until its map first moves (a test in the repository holds it to that); it is not prevented from ending worse once the map has moved, and no construction here is. What trains a score is a first-order signal, the slope of the loss along a small blend of the module's weights toward another chunk, not a measurement of what the swap would do. What earlier rounds tried of learned maps is different in kind: every router (routed, argmax, keys, stopped, freed, held, kept) picks a chunk per token, the last three leaning on the mod map while they do, and all lost to the fixed map; frozen turns a per-token router into one map after a quarter of training, a map learned from scratch rather than from the mod map; drawn maps are random and never trained. This is the first cell where one map for the whole model is learned starting from the mod map. Each run records every move of the map and, every 500 steps, how far each module's mod-map chunk leads its other chunk, so a map that never moved reads as exactly that, and a lead that never fell can be told from one that fell and recovered. Supported would mean that maps training moved ended lower at every seed; whether the map a run ended with is the better fixed map from the first step is a further comparison, not this one. Refuted would mean moving costs. Open with no moves would mean the scores never gathered enough against the mod map to overtake a lead of 2, which says as much about that lead as about the map.",
    "settle": [
     {
      "lower": {"shared": "attn", "pick": "movable", "chunks": 2, "steps": 32000, "architecture": "modern"},
-     "higher": {"shared": "attn", "chunks": 2, "steps": 32000, "architecture": "modern"}
+     "higher": {"shared": "attn", "chunks": 2, "steps": 32000, "architecture": "modern"},
+     "differences": [0.0001, 0.0001, 0.0003]
     }
    ]
   }
@@ -1163,6 +1164,25 @@
    "differences": [-0.0049, -0.0016, -0.0074],
    "reading": "32000/attn-l16-modern reached 0.9443 nats per byte with 9,598,784 stored weights at rate 0.002; 32000/both-c12-l16-modern reached 0.9489 with 9,602,544 at rate 0.002. Lower minus higher by seed: -0.0049, -0.0016, -0.0074. sharing-attention-alone-beats-sharing-whole-modules-at-sixteen-modules went from open to supported.",
    "note": "In plain words: at sixteen modules, sharing attention alone ends below cycling whole layers at the same stored weights and the same compute, at every seed on validation loss. Sixteen modern modules that share four attention chunks through the mod map and own their feed-forward weights reach 0.9443 at rate 0.002 (0.9442, 0.9455, 0.9432) with 9,598,784 stored weights. Sixteen modules cycling through twelve whole chunks reach 0.9489 at rate 0.002 (0.9491, 0.9471, 0.9506) with 9,602,544, 0.04% more. Attention-only minus whole by seed: -0.0049, -0.0016, -0.0074, so by the ledger's rule the hypothesis is supported: lower at every seed, by a mean margin (0.0046) above both cells' seed spread (0.0012 and 0.0018). On the held-out loss, which both cells carry, the seeds do not all agree: 0.9424, 0.9441 and 0.9413 against 0.9461, 0.9422 and 0.9484, so -0.0037, +0.0019 and -0.0071. Statuses are computed on validation loss, as for every earlier cell; a reader who weighs the held-out loss equally has two seeds of three. The difference is small, about half a percent of the loss, at one size, one dataset and three seeds. The two cells' rate sweeps stopped at different places under the one rule: the attention-only cell ran 0.001, 0.002 and 0.004 at the long budget on seed 0 (0.9443, 0.9442, 0.9519), the whole-chunk cell 0.001 and 0.002 (0.9521, 0.9491), so the whole-chunk arm ended at the highest rate it ran and 0.004 is untried for it. Both cells store 75.2% of the unshared sixteen-module model's 12,756,800 weights; that model has no runs, so what the dropped quarter costs at this depth is not measured. Both cells trained inside the card's memory: 3,691 and 3,713 MiB at their peak in training. The round took 24.1 GPU-hours in 15 runs against an estimate of 18.7; one more run, the attention-only cell's third seed, stopped on a GPU error near step 29,500 of 32,000 and was trained again from the start. What a reader would ask next is in the ledger as four hypotheses: the same pair at 8,000 steps, the unshared model at sixteen modules, the pair at twelve modules, and the whole-chunk arm at rate 0.004."
+  },
+  {
+   "hypothesis": "a-map-training-can-reorder-from-the-mod-map-beats-the-mod-map",
+   "lower": {"shared": "attn", "pick": "movable", "chunks": 2, "steps": 32000, "architecture": "modern"},
+   "higher": {"shared": "attn", "chunks": 2, "steps": 32000, "architecture": "modern"},
+   "budget_gpu_hours": 33.0,
+   "estimated_gpu_hours": 2.8,
+   "why": "a-map-training-can-reorder-from-the-mod-map-beats-the-mod-map (priority 1) is the highest-priority open hypothesis with an unfinished comparison that fits 33 GPU-hours; the cheapest is 32000/attn-movable-c2-modern against 32000/attn-c2-modern, estimated at 2.8 GPU-hours.",
+   "runs": [
+    "runs/32000/attn-movable-c2-modern-lr0.001-s0.json",
+    "runs/32000/attn-movable-c2-modern-lr0.001-s1.json",
+    "runs/32000/attn-movable-c2-modern-lr0.001-s2.json"
+   ],
+   "rows": ["32000/attn-movable-c2-modern"],
+   "gpu_hours": 3.7,
+   "statuses": {"a-map-training-can-reorder-from-the-mod-map-beats-the-mod-map": ["open", "refuted"]},
+   "differences": [0.0001, 0.0001, 0.0003],
+   "reading": "32000/attn-movable-c2-modern reached 0.9815 nats per byte with 4,865,184 stored weights at rate 0.001; 32000/attn-c2-modern reached 0.9814 with 4,865,184 at rate 0.001. Lower minus higher by seed: +0.0001, +0.0001, +0.0003. a-map-training-can-reorder-from-the-mod-map-beats-the-mod-map went from open to refuted.",
+   "note": "In plain words: the map moved, and it made no difference worth the name. Eight modern modules sharing two attention chunks, with a map that starts as the mod map and that training can reorder, reach 0.9815 at rate 0.001 (0.9815, 0.9815, 0.9816) with 4,865,184 stored weights; the same modules with the mod map kept fixed reach 0.9814 (0.9814, 0.9814, 0.9813) with the same weights at the same rate. Movable minus fixed by seed: +0.0001, +0.0001, +0.0003. Both cells' seeds lie within 0.0001 of their means, so by the ledger's rule the hypothesis is refuted: the movable map is higher at every seed, by a mean margin of 0.0002 against seed spreads of 0.0001. In size the two are level, 0.0002 apart on average. On the held-out loss it is 0.9787, 0.9768 and 0.9785 against 0.9772, 0.9770 and 0.9793: +0.0015, -0.0002 and -0.0008, no side. What the map did was the same in kind at every seed. The mod map is 0 1 0 1 0 1 0 1. The leads of the first two modules, 2 at the start, fell to nothing in the first 3,200 to 5,000 steps and the third module's by step 8,200 to 11,000. The second module then preferred the first module's chunk outright for some thousands of steps (its lead went as low as -0.25, -0.24 and -0.44) before coming back to a tie; the three modules crossed the tie back and forth 1,075, 797 and 891 times in the three runs, the first module until about step 22,000 to 25,000 and the third to the end. The second module spent 83%, 83% and 84% of training on the first module's chunk, the first module 11%, 10% and 13% on the other chunk, and the third under 1%; every run ended on the map 0 0 0 1 0 1 0 1. The fourth module's lead fell slowly and never reached nothing (0.57, 0.18 and 0.40 at the end); the last four modules' leads grew, to between 2.9 and 7.3. So for most of training (70% to 73% of the steps) the first three modules computed with one attention chunk, and the loss ended where the mod map's ends. What it shows: the scores' signal does move a map, the same way each time, the early modules are the ones it moves, and the last four modules are held to the mod map more firmly as training goes on, while the fourth module's lead was still falling at the end. What it does not show: that the map it settled near is better or worse as a fixed map from the first step, which no cell here trains; nor what a different starting lead or a rule against crossing back would do. A module at a tie changes its whole attention chunk from one step to the next, hundreds of times, and the loss did not suffer by more than 0.0003. Against the construction's aim: it started as the mod-map model, it did move, and it did not end below the mod map. 3 runs, 3.7 GPU-hours against an estimate of 2.8; no run was lost."
   }
  ],
  "cells": [
@@ -1310,6 +1330,36 @@
     {"file": "runs/32000/attn-lr0.002-s1.json", "rate": 0.002, "seed": 1, "loss": 0.9875, "seconds": 2186},
     {"file": "runs/32000/attn-lr0.002-s2.json", "rate": 0.002, "seed": 2, "loss": 0.9875, "seconds": 2528},
     {"file": "runs/32000/attn-lr0.004-s0.json", "rate": 0.004, "seed": 0, "loss": 0.9917, "seconds": 1968}
+   ]
+  },
+  {
+   "cell": {"shared": "attn", "pick": "movable", "chunks": 2, "steps": 32000, "architecture": "modern"},
+   "stored_weights": 4865184,
+   "rate": 0.001,
+   "loss": 0.9815,
+   "seed_sd": 0.0001,
+   "runs": [
+    {
+     "file": "runs/32000/attn-movable-c2-modern-lr0.001-s0.json",
+     "rate": 0.001,
+     "seed": 0,
+     "loss": 0.9815,
+     "seconds": 4871
+    },
+    {
+     "file": "runs/32000/attn-movable-c2-modern-lr0.001-s1.json",
+     "rate": 0.001,
+     "seed": 1,
+     "loss": 0.9815,
+     "seconds": 4219
+    },
+    {
+     "file": "runs/32000/attn-movable-c2-modern-lr0.001-s2.json",
+     "rate": 0.001,
+     "seed": 2,
+     "loss": 0.9816,
+     "seconds": 4066
+    }
    ]
   },
   {

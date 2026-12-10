@@ -886,6 +886,13 @@ def map_spread(ledger: Ledger, steps: int) -> str:
     return "\n\n".join(sentences) or "No map but the mod map has runs."
 
 
+def steps_by_module(moves: list[list[int]]) -> dict[int, list[int]]:
+    steps: dict[int, list[int]] = {}
+    for step, module, _ in moves:
+        steps.setdefault(module, []).append(step)
+    return steps
+
+
 def moved_table(ledger: Ledger, steps: int) -> str:
     rows = []
     for row in ledger.rows:
@@ -910,7 +917,11 @@ def moved_table(ledger: Ledger, steps: int) -> str:
                     f"{twin.losses[run.seed]:.4f}",
                     f"{run.loss - twin.losses[run.seed]:+.4f}",
                     str(len(recorded.map_moves)),
-                    ", ".join(f"module {module + 1} to chunk {chunk} at step {step:,}" for step, module, chunk in recorded.map_moves) or "none",
+                    "; ".join(
+                        f"module {module + 1}: {len(moved)} moves, steps {min(moved):,} to {max(moved):,}"
+                        for module, moved in sorted(steps_by_module(recorded.map_moves).items())
+                    )
+                    or "none",
                     " ".join(map(str, ended)),
                     f"{min(min(logged[1:]) for logged in recorded.map_leads):.2f}",
                     f"{min(recorded.map_leads[-1][1:]):.2f} to {max(recorded.map_leads[-1][1:]):.2f}",
@@ -926,7 +937,7 @@ def moved_table(ledger: Ledger, steps: int) -> str:
             "the mod map kept fixed",
             "movable minus fixed",
             "moves of the map",
-            "each move",
+            "moves by module, with the first and last step",
             "chunk of each module at the end, first to last",
             f"lowest lead of a module's mod-map chunk at any logged step (starts at {MAP_LEAD:g}; below 0 it has moved)",
             "leads at the end, lowest to highest",
