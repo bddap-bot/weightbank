@@ -16,6 +16,7 @@ DRAWN = "drawn"
 START = "start"
 FITTED = "fitted"
 ENDS = "ends"
+MOVABLE = "movable"
 RANK = "rank"
 ARCHITECTURE = "architecture"
 SHARING_AXES = (SHARED, PICK, CHUNKS)
@@ -24,6 +25,7 @@ KINDS = {"none": (), "ff": ("feed_forward",), "attn": ("attention",), "both": ("
 PICKS: dict[str, Callable[[int], Sharing]] = {
     "fixed": Fixed,
     ENDS: lambda chunks: Fixed(chunks, Layout.ENDS),
+    MOVABLE: lambda chunks: Fixed(chunks, movable=True),
     "routed": Routed,
     "argmax": lambda chunks: Routed(chunks, noise=False),
     "keys": lambda chunks: Routed(chunks, keys=True),
@@ -116,6 +118,6 @@ def rate_source(name: str) -> str:
     if name == OWN_CHUNK:
         return FULL
     cell = LEDGER.parse(name, default(STEPS))
-    if other_map(cell):
+    if other_map(cell) or cell[PICK] == MOVABLE:
         return rate_source(LEDGER.name({**cell, PICK: LEDGER.axis(PICK).default, DRAW: LEDGER.axis(DRAW).default}))
     return name

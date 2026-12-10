@@ -680,6 +680,31 @@ thing that differs.
 
 {{map-spread}}
 
+A movable map is the one map here that training can change. It starts as the mod map and
+keeps a score for every module and chunk: {{map-lead}} for the module's mod-map chunk and nothing
+for the others. Every module computes with its highest-scoring chunk, whole and for every
+token, so at the first step the model is the mod-map model. The scores are trained with the
+rest of the model. What trains a score is a first-order signal: with two chunks, the slope
+of the loss along a small blend of the module's weights toward the other chunk, whose sign
+the optimizer follows more than its size. It reaches the scores through a
+term added to the module's output that is exactly zero in value, built from the chunks'
+weights held constant, so it changes no output and no chunk's gradient. The scores take no
+weight decay, which would wear the starting lead down with no evidence against the map, and
+are left out of gradient clipping, so they do not change how far any other weight's
+gradient is clipped. Until the map first moves the model therefore trains exactly as the mod-map model,
+bit for bit, which a test holds it to. A map moves when a module's score for another chunk
+overtakes its own, and it can move back. A trained map is a chunk number per module, so the
+scores are not counted as stored weights and the cell stores exactly what the mod map
+stores; it trains at the mod map's learning rate. Nothing in this prevents a map that has
+moved from ending worse than the mod map, and the signal is a slope, not a measurement of
+what the swap would do. Nor does anything keep the modules from gathering on one chunk,
+which would leave a stored chunk unused. The per-token picks above are a different thing, a
+chunk chosen for each token; `frozen` turns such a pick into one map after a quarter of
+training, a map learned from scratch, not from the mod map. Each run records every move and,
+every 500 steps, the lead of each module's mod-map chunk over its best other chunk.
+
+{{moved-maps}}
+
 At this learning rate the map matters, and by more than the training seed does: the six
 maps' means, the mod map's among them, have a standard deviation of 0.0084, against 0.0016
 on average across the three seeds of one map (0.0087 and 0.0015 over the mod map and the

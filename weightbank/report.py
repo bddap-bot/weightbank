@@ -24,6 +24,7 @@ from weightbank.configs import (
     FULL,
     KEYS,
     MODULES,
+    MOVABLE,
     NARROWER,
     NO_ROUTER,
     NOISE_FREE,
@@ -42,7 +43,7 @@ from weightbank.configs import (
     rate_source,
 )
 from weightbank.ledger import ABANDONED, SEEDS, STEPS, Cell, Ledger, Row
-from weightbank.model import FREED_LEAN, HELD_LEAN, KEPT_GAIN, KEPT_SHARE, Fixed
+from weightbank.model import FREED_LEAN, HELD_LEAN, KEPT_GAIN, KEPT_SHARE, MAP_LEAD, Fixed
 from weightbank.sweep import (
     FIRST_RATE,
     FIRST_STEPS,
@@ -885,8 +886,58 @@ def map_spread(ledger: Ledger, steps: int) -> str:
     return "\n\n".join(sentences) or "No map but the mod map has runs."
 
 
+def moved_table(ledger: Ledger, steps: int) -> str:
+    rows = []
+    for row in ledger.rows:
+        twin = ledger.row({**row.cell, PICK: ledger.axis(PICK).default})
+        if row.cell[STEPS] != steps or row.cell[PICK] != MOVABLE or row.losses is None or twin is None or twin.losses is None:
+            continue
+        if twin.rate != row.rate:
+            raise ValueError(f"{ledger.key(row.cell)} trained at rate {row.rate}, its mod map at {twin.rate}")
+        config = model_config(row.cell)
+        assert isinstance(config.attention, Fixed)
+        for run in sorted((run for run in row.runs if run.rate == row.rate), key=lambda run: run.seed):
+            recorded = Run.read(Path(run.file))
+            assert recorded.map_moves is not None and recorded.map_leads is not None
+            ended = list(config.attention.map(config.modules))
+            for _, module, chunk in recorded.map_moves:
+                ended[module] = chunk
+            rows.append(
+                [
+                    f"`{ledger.key(row.cell)}`",
+                    str(run.seed),
+                    f"{run.loss:.4f}",
+                    f"{twin.losses[run.seed]:.4f}",
+                    f"{run.loss - twin.losses[run.seed]:+.4f}",
+                    str(len(recorded.map_moves)),
+                    ", ".join(f"module {module + 1} to chunk {chunk} at step {step:,}" for step, module, chunk in recorded.map_moves) or "none",
+                    " ".join(map(str, ended)),
+                    f"{min(min(logged[1:]) for logged in recorded.map_leads):.2f}",
+                    f"{min(recorded.map_leads[-1][1:]):.2f} to {max(recorded.map_leads[-1][1:]):.2f}",
+                ]
+            )
+    if not rows:
+        return "No movable map has its runs."
+    return table(
+        [
+            "cell",
+            "seed",
+            "loss",
+            "the mod map kept fixed",
+            "movable minus fixed",
+            "moves of the map",
+            "each move",
+            "chunk of each module at the end, first to last",
+            f"lowest lead of a module's mod-map chunk at any logged step (starts at {MAP_LEAD:g}; below 0 it has moved)",
+            "leads at the end, lowest to highest",
+        ],
+        rows,
+    )
+
+
 def leads(ledger: Ledger, cell: Cell) -> bool:
-    return cell[ARCHITECTURE] != ledger.axis(ARCHITECTURE).default and not other_map(cell)
+    name = ledger.name(cell)
+    return cell[ARCHITECTURE] != ledger.axis(ARCHITECTURE).default and rate_source(name) == name
 
 
 def lead_cells(ledger: Ledger, steps: int) -> list[Row]:
@@ -1177,6 +1228,8 @@ def main(ledger: Ledger | None = None) -> None:
         "memory": memory_table(ledger, memory.read(), lead_cells(ledger, LONG_STEPS)),
         "maps": maps_table(ledger, LONG_STEPS),
         "map-spread": map_spread(ledger, LONG_STEPS),
+        "moved-maps": moved_table(ledger, LONG_STEPS),
+        "map-lead": f"{MAP_LEAD:g}",
         "run-end": run_end_table(
             ledger, [*(ledger.name(row.cell) for row in lead_cells(ledger, LONG_STEPS)), FULL, NO_ROUTER, BOTH_ROUTED], FIRST_STEPS, LONG_STEPS
         ),

@@ -27,6 +27,7 @@ FREED_LEAN = 6.0
 HELD_LEAN = 2.0
 KEPT_SHARE = 0.6
 KEPT_GAIN = 0.1
+MAP_LEAD = 2.0
 
 
 @dataclass(frozen=True)
@@ -53,6 +54,7 @@ class Fixed:
     chunks: int
     layout: Layout | Drawn = Layout.MOD
     fitted: bool = False
+    movable: bool = False
 
     def map(self, modules: int) -> tuple[int, ...]:
         if self.layout is Layout.MOD:
@@ -122,6 +124,10 @@ class ModelConfig:
             raise ValueError(f"architecture {self.architecture!r} is none of {ARCHITECTURES}")
         if self.rank and isinstance(self.feed_forward, Own) and isinstance(self.attention, Own):
             raise ValueError("a correction needs a shared bank to correct")
+        if isinstance(self.feed_forward, Fixed) and self.feed_forward.movable:
+            raise ValueError("a movable map is built for the attention bank alone")
+        if isinstance(self.attention, Fixed) and self.attention.movable and self.attention.fitted:
+            raise ValueError("a movable map goes with no fitted start")
 
 
 def linear(inputs: int, outputs: int, std: float = 0.02) -> nn.Linear:
@@ -369,6 +375,13 @@ class Bank(nn.Module, Generic[Stored]):
             self.registered_corrections = nn.ModuleList(self.corrections)
         self.settled_picks: list[int] | None = None
         self.map = sharing.map(config.modules) if isinstance(sharing, Fixed) else None
+        self.scores: nn.Parameter | None = None
+        self.moves: list[list[int]] = []
+        self.start = self.map
+        if isinstance(sharing, Fixed) and sharing.movable:
+            assert self.map is not None
+            # One dimension keeps the scores out of weight decay, which would wear the lead down with no evidence against the map.
+            self.scores = nn.Parameter(MAP_LEAD * F.one_hot(torch.tensor(self.map), sharing.chunks).float().flatten())
         self.home = Fixed(sharing.chunks).map(config.modules) if isinstance(sharing, Routed) else ()
         self.lean = sharing.lean_at(0, 0) if isinstance(sharing, Routed) else 0.0
         self.kept: Tensor | None
@@ -380,8 +393,36 @@ class Bank(nn.Module, Generic[Stored]):
             self.lean = self.sharing.lean_at(step, steps)
         if self.unfitted and steps and step >= steps // FIT_PART:
             self.fit()
+        if self.scores is not None:
+            assert self.map is not None
+            leading = tuple(self.scores.view(len(self.map), -1).argmax(-1).tolist())
+            self.moves += [[step, module, now] for module, (was, now) in enumerate(zip(self.map, leading)) if was != now]
+            self.map = leading
+
+    def leads(self) -> list[float] | None:
+        if self.scores is None or self.start is None:
+            return None
+        scores = self.scores.detach().view(len(self.start), -1)
+        home = F.one_hot(torch.tensor(self.start, device=scores.device), scores.shape[1]).bool()
+        own = scores[home]
+        return (own - scores.masked_fill(home, -math.inf).amax(-1)).tolist() if scores.shape[1] > 1 else own.tolist()
+
+    def other_chunks(self, module: int) -> dict[str, Tensor] | None:
+        if self.scores is None or not self.scores.requires_grad or not torch.is_grad_enabled():
+            return None
+        assert self.map is not None
+        share = self.scores.view(len(self.map), -1)[module].softmax(-1)
+        stored = [dict(chunk.named_parameters()) for chunk in self.chunks]
+        mixed = {
+            name: torch.stack([chunk[name].detach() for chunk in stored]).mul(share.view(-1, *[1] * weight.dim())).sum(0)
+            for name, weight in stored[0].items()
+        }
+        # Weights of exactly zero: they change no output and no chunk's gradient, and carry to the scores what each chunk's share would do.
+        return {name: weight - weight.detach() for name, weight in mixed.items()}
 
     def spare_weights(self) -> int:
+        if self.scores is not None:
+            return self.scores.numel()
         if not self.unfitted or isinstance(self.sharing, Own):
             return 0
         return sum(parameter.numel() for chunk in self.chunks[self.sharing.chunks :] for parameter in chunk.parameters())
@@ -466,6 +507,9 @@ class Transformer(nn.Module):
     def unfitted(self) -> bool:
         return self.attention.unfitted or self.feed_forward.unfitted
 
+    def clipped(self) -> list[nn.Parameter]:
+        return [parameter for parameter in self.parameters() if parameter is not self.attention.scores]
+
     def stored_weights(self) -> int:
         spare = self.attention.spare_weights() + self.feed_forward.spare_weights()
         return sum(parameter.numel() for parameter in self.parameters()) - spare
@@ -479,13 +523,18 @@ class Transformer(nn.Module):
             return out
         trace.append(picks)
         correction = bank.correction(module)
+        others = bank.other_chunks(module)
         qkv = mix([chunk.qkv for chunk in bank.chunks], picks.hard, x)
         if correction is not None:
             qkv = qkv + correction.first(x)
+        if others is not None:
+            qkv = qkv + F.linear(x.detach(), others["qkv.weight"], others["qkv.bias"])
         attended = attend(qkv, self.rotary)
         out = mix([chunk.down for chunk in bank.chunks], picks.hard, attended)
         if correction is not None:
             out = out + correction.second(attended)
+        if others is not None:
+            out = out + F.linear(attended.detach(), others["down.weight"], others["down.bias"])
         return out
 
     def _feed_forward(self, x: Tensor, module: int, trace: list[Picks]) -> Tensor:

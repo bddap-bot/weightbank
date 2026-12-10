@@ -4,6 +4,7 @@ import math
 
 import pytest
 import torch
+import torch.nn.functional as F
 from torch import Tensor, nn
 from torch.amp.grad_scaler import GradScaler
 
@@ -15,6 +16,7 @@ from weightbank.model import (
     HELD_LEAN,
     KEPT_GAIN,
     KEPT_SHARE,
+    MAP_LEAD,
     MODERN,
     SETTLE_PART,
     VOCAB,
@@ -830,3 +832,112 @@ def test_training_goes_on_through_the_fit_and_then_moves_only_the_chunks_that_re
         train.step_at(model, optimizer, scaler, tokens[:, :-1], tokens[:, 1:], step, plan)
     assert torch.equal(spare, left)
     assert not torch.equal(model.feed_forward.chunks[1].up.weight, kept)
+
+
+def movable_and_fixed(seed: int = 0) -> tuple[Transformer, Transformer]:
+    torch.manual_seed(seed)
+    movable = modern(attention=Fixed(2, movable=True))
+    torch.manual_seed(seed)
+    return movable, modern(attention=Fixed(2))
+
+
+def trained(model: Transformer, steps: int = 6) -> list[float]:
+    optimizer = train.optimizer_for(model, 1e-2)
+    scaler = GradScaler("cpu", enabled=False)
+    generator = torch.Generator().manual_seed(1)
+    losses = []
+    for step in range(steps):
+        batch = torch.randint(VOCAB, (3, 17), generator=generator)
+        model.advance(step, steps)
+        losses.append(train.step_once(model, optimizer, scaler, batch[:, :-1], batch[:, 1:]).item())
+    return losses
+
+
+def test_a_movable_map_starts_as_the_mod_map_model_and_stores_its_weights() -> None:
+    movable, fixed = movable_and_fixed()
+    assert movable.attention.map == fixed.attention.map == (0, 1, 0, 1)
+    assert movable.stored_weights() == fixed.stored_weights()
+    batch = tokens()
+    assert torch.equal(movable(batch)[0], fixed(batch)[0])
+
+
+def test_a_movable_map_trains_exactly_as_the_mod_map_until_it_moves() -> None:
+    movable, fixed = movable_and_fixed()
+    scores = movable.attention.scores
+    assert scores is not None
+    before = scores.clone()
+    assert trained(movable) == trained(fixed)
+    for ours, theirs in zip(movable.clipped(), fixed.parameters(), strict=True):
+        assert torch.equal(ours, theirs)
+    assert movable.attention.moves == [] and not torch.equal(scores, before)
+    assert all(lead < MAP_LEAD + 0.5 for lead in movable.attention.leads() or [])
+
+
+def test_scores_held_still_or_read_without_gradients_add_nothing_to_the_model() -> None:
+    movable, _ = movable_and_fixed()
+    scores = movable.attention.scores
+    assert scores is not None and movable.attention.other_chunks(0) is not None
+    with torch.no_grad():
+        assert movable.attention.other_chunks(0) is None
+    scores.requires_grad_(False)
+    assert movable.attention.other_chunks(0) is None
+
+
+def test_the_lead_of_a_module_is_its_mod_map_chunks_score_over_the_best_other() -> None:
+    torch.manual_seed(0)
+    movable = modern(attention=Fixed(3, movable=True))
+    assert movable.attention.leads() == [MAP_LEAD] * 4
+    scores = movable.attention.scores
+    assert scores is not None
+    with torch.no_grad():
+        scores.view(4, 3)[1] = torch.tensor([0.5, 1.0, 3.0])
+    assert movable.attention.leads() == [MAP_LEAD, -2.0, MAP_LEAD, MAP_LEAD]
+    assert modern(attention=Fixed(2)).attention.leads() is None
+
+
+def test_the_scores_of_a_movable_map_learn_and_leave_the_chunks_gradients_as_the_mod_map_gives_them() -> None:
+    movable, fixed = movable_and_fixed()
+    batch = tokens()
+    losses = []
+    for model in (movable, fixed):
+        with torch.autocast("cpu", dtype=torch.float16):
+            logits, _ = model(batch)
+        losses.append(F.cross_entropy(logits.float().flatten(0, 1), batch.flatten()))
+        torch.autograd.backward(losses[-1])
+    assert losses[0].item() == losses[1].item()
+    scores = movable.attention.scores
+    assert scores is not None and scores.grad is not None and bool(scores.grad.abs().sum() > 0)
+    for ours, theirs in zip(movable.attention.chunks, fixed.attention.chunks, strict=True):
+        assert ours.qkv.weight.grad is not None and theirs.qkv.weight.grad is not None
+        assert torch.equal(ours.qkv.weight.grad, theirs.qkv.weight.grad)
+        assert ours.down.bias.grad is not None and theirs.down.bias.grad is not None
+        assert torch.equal(ours.down.bias.grad, theirs.down.bias.grad)
+    assert movable.token.weight.grad is not None and fixed.token.weight.grad is not None
+    assert torch.equal(movable.token.weight.grad, fixed.token.weight.grad)
+    assert scores.dim() == 1 and scores.view(4, 2).tolist() == [[MAP_LEAD, 0.0], [0.0, MAP_LEAD]] * 2
+
+
+def test_a_module_whose_score_for_another_chunk_leads_computes_with_that_chunk_and_the_move_is_recorded() -> None:
+    movable, _ = movable_and_fixed()
+    scores = movable.attention.scores
+    assert scores is not None
+    with torch.no_grad():
+        scores.view(4, 2)[2] = torch.tensor([0.0, MAP_LEAD])
+    movable.advance(5, 8)
+    assert movable.attention.map == (0, 1, 1, 1) and movable.attention.moves == [[5, 2, 1]]
+    torch.manual_seed(0)
+    drawn = modern(attention=Fixed(2))
+    drawn.attention.map = (0, 1, 1, 1)
+    batch = tokens()
+    logits, trace = movable(batch)
+    assert torch.equal(logits, drawn(batch)[0])
+    assert [int(picks.chunk[0, 0]) for picks in trace.attention] == [0, 1, 1, 1]
+    movable.advance(6, 8)
+    assert movable.attention.moves == [[5, 2, 1]]
+
+
+def test_a_movable_map_is_for_the_attention_bank_alone() -> None:
+    with pytest.raises(ValueError, match="attention bank alone"):
+        modern(feed_forward=Fixed(2, movable=True))
+    with pytest.raises(ValueError, match="no fitted start"):
+        modern(attention=Fixed(2, fitted=True, movable=True))

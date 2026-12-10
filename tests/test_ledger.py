@@ -226,7 +226,7 @@ def test_each_pick_builds_its_own_kind_of_bank() -> None:
     built = {
         pick: model_config(ledger.cell({"shared": "both", "pick": pick})).feed_forward
         for pick in ledger.axis("pick").tags
-        if pick != "drawn"
+        if pick not in ("drawn", "movable")
     }
     assert built == {
         "fixed": Fixed(4),
@@ -244,6 +244,10 @@ def test_each_pick_builds_its_own_kind_of_bank() -> None:
     assert drawn == {1: Fixed(4, Drawn(1)), 4: Fixed(4, Drawn(4))}
     partly = model_config(ledger.cell({"shared": "attn", "pick": "routed", "chunks": 2}))
     assert (partly.feed_forward, partly.attention) == (Own(), Routed(2))
+    movable = model_config(ledger.cell({"shared": "attn", "pick": "movable", "chunks": 2}))
+    assert (movable.feed_forward, movable.attention) == (Own(), Fixed(2, movable=True))
+    with pytest.raises(ValueError, match="attention bank alone"):
+        model_config(ledger.cell({"shared": "both", "pick": "movable"}))
 
 
 def test_a_chart_label_is_the_plain_words_of_the_axes_and_never_a_tag() -> None:
@@ -281,6 +285,7 @@ def test_a_map_other_than_the_mod_map_takes_its_rate_from_the_cell_that_has_a_sw
     assert configs.rate_source("both-drawn-d1-modern") == "both-modern" == configs.rate_source("both-ends-modern")
     assert configs.rate_source("both-drawn-d2-c8") == "full" == configs.rate_source("both-c8")
     assert configs.rate_source("attn-ends-c2") == "attn-c2"
+    assert configs.rate_source("attn-movable-c2-modern") == "attn-c2-modern"
     for name in ("full", "both", "both-routed", "plain-l4-modern", "both-c1-r24"):
         assert configs.rate_source(name) == name
 

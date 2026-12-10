@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import json
+from dataclasses import asdict
+from pathlib import Path
 from statistics import fmean
 from typing import Any
 
@@ -10,6 +12,7 @@ from weightbank import memory, report
 from weightbank.configs import ARCHITECTURE, named
 from weightbank.ledger import PATH, STEPS, Cell, Ledger, Row, RunRow
 from weightbank.sweep import LONG_STEPS
+from weightbank.train import Run
 
 SHARED: Cell = {"shared": "both", STEPS: LONG_STEPS}
 NARROWED: Cell = {"width": 184, STEPS: LONG_STEPS}
@@ -247,3 +250,33 @@ def test_the_memory_table_wants_a_measurement_of_every_lead_cell() -> None:
     assert row == "| `both-modern` | attention and feed-forward shared, fixed map, 4 chunks, modern architecture | 7 | 5 | 6 | 30 | 40 |"
     with pytest.raises(ValueError, match="no measurement of .'both-modern'."):
         report.memory_table(ledger, {}, rows)
+
+
+def test_the_table_of_movable_maps_gives_each_seeds_moves_and_the_map_it_ended_with(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    fixed = modern({"shared": "attn", "chunks": 2})
+    ledger = with_rows((fixed, [1.0, 1.1, 1.2]), ({**fixed, "pick": "movable"}, [0.9, 1.1, 1.3]))
+    assert report.moved_table(with_rows((fixed, [1.0, 1.1, 1.2])), LONG_STEPS) == "No movable map has its runs."
+    monkeypatch.chdir(tmp_path)
+    moves = [[[700, 2, 1], [900, 0, 1]], [], []]
+    leads = [[[500, 2.0, 2.0, 1.0, 2.0], [32000, -3.0, 2.0, -2.0, 2.0]], [[32000, 2.0, 2.0, 2.0, 2.0]], [[500, 0.5, 2.0, 2.0, 2.0], [32000, 2.5, 2.0, 2.0, 2.0]]]
+    for run in ledger.rows[1].runs:
+        recorded = Run("", run.seed, LONG_STEPS, run.rate, 7, run.loss, run.loss, 1.0, None, None, [], map_moves=moves[run.seed], map_leads=leads[run.seed])
+        Path(run.file).parent.mkdir(parents=True, exist_ok=True)
+        Path(run.file).write_text(json.dumps(asdict(recorded)))
+    lines = report.moved_table(ledger, LONG_STEPS).splitlines()[2:]
+    cells = [[cell.strip() for cell in line.strip("|").split("|")] for line in lines]
+    assert [row[1:6] for row in cells] == [["0", "0.9000", "1.0000", "-0.1000", "2"], ["1", "1.1000", "1.1000", "+0.0000", "0"], ["2", "1.3000", "1.2000", "+0.1000", "0"]]
+    assert cells[0][6:] == ["module 3 to chunk 1 at step 700, module 1 to chunk 1 at step 900", "1 1 1 1 0 1 0 1", "-3.00", "-3.00 to 2.00"]
+    assert cells[1][6:] == ["none", "0 1 0 1 0 1 0 1", "2.00", "2.00 to 2.00"] and cells[2][8:] == ["0.50", "2.00 to 2.50"]
+    ledger.rows[0].runs = [RunRow(run.file, 1e-3, run.seed, run.loss, 1.0) for run in ledger.rows[0].runs]
+    with pytest.raises(ValueError, match="its mod map at"):
+        report.moved_table(ledger, LONG_STEPS)
+
+
+def test_a_cell_that_borrows_its_rate_is_no_lead_cell() -> None:
+    ledger = Ledger.read()
+    shared = modern({"shared": "attn", "chunks": 2})
+    assert report.leads(ledger, ledger.cell(shared))
+    for borrowed in ({**shared, "pick": "movable"}, {**shared, "pick": "ends"}, modern({"shared": "both", "pick": "drawn", "draw": 1})):
+        assert not report.leads(ledger, ledger.cell(borrowed))
+    assert not report.leads(ledger, ledger.cell({"shared": "attn"}))

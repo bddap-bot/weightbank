@@ -59,6 +59,8 @@ class Run:
     kept_bonus: list[list[float]] | None = None
     held_out_loss: float | None = None
     fitted_loss: float | None = None
+    map_moves: list[list[int]] | None = None
+    map_leads: list[list[float]] | None = None
 
     @staticmethod
     def read(path: Path) -> Run:
@@ -193,7 +195,7 @@ def step_once(
     optimizer.zero_grad(set_to_none=True)
     torch.autograd.backward(scaler.scale(loss))
     scaler.unscale_(optimizer)
-    torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
+    torch.nn.utils.clip_grad_norm_(model.clipped(), 1.0)
     scaler.step(optimizer)
     scaler.update()
     return loss
@@ -229,6 +231,7 @@ def train(plan: Plan) -> Run:
     optimizer = optimizer_for(model, plan.peak_rate)
     scaler = GradScaler()
     curve: list[list[float]] = []
+    leads: list[list[float]] = []
     paces: list[float] = []
     fitted_loss: float | None = None
     started = time.monotonic()
@@ -250,6 +253,9 @@ def train(plan: Plan) -> Run:
                 return Run(name, seed, steps, plan.peak_rate, stored, math.inf, math.inf, seconds, None, None, curve, None, math.inf)
             validation = evaluate(model, corpus.validation, windows=LOG_WINDOWS).loss
             curve.append([step + 1, validation])
+            lead = model.attention.leads()
+            if lead is not None and step + 1 < steps:
+                leads.append([step + 1, *lead])
             print(
                 f"step {step + 1} train {logged:.4f} validation {validation:.4f} "
                 f"{paces[-1] * 1000:.0f} ms a step",
@@ -259,6 +265,10 @@ def train(plan: Plan) -> Run:
     if steps % LOG_EVERY:
         paces.append((time.monotonic() - started) / (steps % LOG_EVERY))
     seconds = training_seconds(paces, steps)
+    model.advance(steps, steps)
+    lead = model.attention.leads()
+    if lead is not None:
+        leads.append([steps, *lead])
     final = evaluate(model, corpus.validation)
     sampled = evaluate(model, corpus.validation, sample_picks=True)
     held_out = evaluate(model, corpus.held_out)
@@ -282,6 +292,8 @@ def train(plan: Plan) -> Run:
         kept_bonus=kept_bonus(model),
         held_out_loss=held_out.loss,
         fitted_loss=fitted_loss,
+        map_moves=model.attention.moves if leads else None,
+        map_leads=leads or None,
     )
 
 
