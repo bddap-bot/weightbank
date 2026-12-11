@@ -89,7 +89,8 @@ from scratch sets attention-only
 sharing against whole-layer sharing with stored weights held equal, at one depth or
 several. This repository now holds that comparison at two depths, not separated at eight modules
 and in favour of attention alone at sixteen, reproducible from its run files. One source
-whose abstract names both arms with parameter-matched baselines could not be read in full,
+whose abstract names attention sharing and whole-layer sharing against parameter-matched
+unshared baselines, without saying the attention is shared across layers, could not be read in full,
 so "not published" is a statement about the reading; and whether a shared model ending
 below the unshared model of its compute is published for attention-only sharing was not
 searched for. And the measurement is narrow: one
@@ -426,7 +427,8 @@ read as abstract only, and six found by search but not read. After round 22 a se
 looked for one thing, a comparison of attention-only sharing with whole-layer sharing at
 equal stored weights and at depth: it went back to four of the sources below (ALBERT,
 Subformer, Cao et al., Zhussip et al.), and added one source, read as abstract only; what
-it found is the last row of the table. It also opened three sources listed below as
+it found is the last row of the table. After round 26 a second attempt was made to read that
+source in full, without success; its entry below says what was tried. The second search also opened three sources listed below as
 abstract only or not read, for that one question; they stay where they are listed. Numbers were taken from each
 paper's HTML full text, and a source listed as "abstract only" or "not read" was not read
 further. Five of the full texts were read in their main body but not to the end of their
@@ -560,14 +562,24 @@ statement about this reading, not proof of novelty.
 - Mu and eleven co-authors (2024), "Cross-layer Attention Sharing for Pre-trained Large Language
   Models", arXiv 2408.01890: what it shares across layers of pretrained models is the computed
   attention weights; sharing them directly, without rearranging the attention heads, is ineffective.
-- Muchane, Sokolik, Lotfi, Goldblum (2026), "Leveraging Low-Rank Structure for Effective
-  Weight-Sharing in Language Models", a workshop poster, found after round 22 in a search for
-  comparisons of attention-only against whole-layer sharing at depth. Its abstract says small
-  language models can share attention matrices, and even entire layers, with low-rank
-  differences per layer, and improve on parameter-matched baselines. The full text could not
-  be reached, so whether it sets the two against each other at equal stored weights, and at
-  which depths, is not known here. It is the source most likely to hold an equal-storage
-  comparison of the two and has to be read before the sixteen-module comparison is called
+- Muchane, Sokolik, Goldblum, Lotfi (2026), "Leveraging Low-Rank Structure for Effective
+  Weight-Sharing in Language Models", a paper at an ICLR 2026 workshop, found after round 22 in
+  a search for comparisons of attention-only against whole-layer sharing at depth. A second
+  attempt to read it in full, after round 26, failed: the one site that hosts it serves the
+  full text only behind a browser check, and no preprint, mirror, archived copy, code
+  repository or author page holding it was found. Its abstract, read in that site's open
+  listing, says: weights are shared across attention heads and across transformer layers, with
+  low-rank modules for their differences; pretraining runs compare several sharing strategies
+  under strict parameter-matched constraints at four scales from 100M to 1B parameters;
+  attention matrices, and even entire layers, can be shared without degrading performance,
+  while overly aggressive sharing gives diminishing or negative returns; and, where sharing is
+  effective, it trades more compute per parameter for less memory, matching or improving on
+  parameter-matched unshared baselines. So the baselines the abstract names are unshared
+  models of equal stored weights. It does not say whether the attention matrices are shared
+  across heads, across layers or both, so whether the paper sets attention shared across
+  layers against whole layers shared, at equal stored weights, and at which depths, cannot be
+  told from it. It is still the source most likely to hold
+  such a comparison and has to be read before the sixteen-module comparison is called
   unpublished.
 - Wang and eight co-authors (2026), "SMELT: Scaling Laws for Compute-Matched MoE Looped
   Transformers", arXiv 2609.01343: parameter-matched comparisons of looped models mix the gain
@@ -602,7 +614,7 @@ statement about this reading, not proof of novelty.
 | One chunk with a low-rank correction per module loses to two chunks at equal stored weights | Partly published; the nearest source finds otherwise | The mechanism is published (ResidualTransformer, Relaxed Recursive Transformers, DeltaLLM, MiniALBERT). The only equal-storage test read, ResidualTransformer in speech with rank 16 plus a diagonal, has the low-rank form ahead or level (14.12 against 14.28; 14.62 against 14.59 word error rate). This finding's direction in a language model: found no source. |
 | Fitting a bank to a trained unshared model by matching and averaging weights loses most of what was learned | Partly published, mostly with the opposite outcome | Relaxed Recursive Transformers: averaging without matching is its weakest pretrained start (46.7 against 51.7) yet ends well above tying from scratch (37.6) after further training. Verma et al.: matching, averaging and tying feed-forward sublayers recovers with fine-tuning. Neither merges attention or gives the loss straight after conversion; none finds conversion ending below from-scratch sharing. |
 | At equal compute, sharing attention alone stores about a quarter fewer weights for a small loss (classic) or none measured (modern) | Published in kind, not at this scale or unit | ALBERT: 23-28% fewer weights for -0.7 or +0.1 average score, in a masked-LM encoder. Zhussip et al.: decoder LMs from scratch, about 17% fewer weights for roughly 0.04-0.07 nats per token, computed here from its perplexities. Whole-layer costs at equal compute: Saunshi et al., Schwethelm et al., Mixture-of-Recursions. |
-| At sixteen modules, sharing attention alone ends below cycling whole layers at equal stored weights and equal compute (validation loss, three seeds; two seeds of three held out) | Found no source for the comparison; one candidate unread | A second search after round 22 looked for attention-only against whole-layer sharing with storage held equal, at one depth or several. Every table read of models trained from scratch that holds both arms reports stored weights without equalising them: ALBERT (83M against 31M, a masked-LM encoder at twelve layers) and Subformer (27M against 24M, and against 41M for the widened whole-layer model; translation). Zhussip et al. run attention-only sharing at 12 and 24 layers with no whole-layer arm; ALBERT's depth sweep and Takase & Kiyono, MobileLLM and Dynamic Layer Tying have the whole-layer arm alone. In a pretrained model, Cao et al. set head-wise attention sharing against a layer-wise baseline at the same sharing ratio; what that baseline ties was not established. No source read measures which sublayer is cheaper to share as depth grows. The abstract of Muchane et al. names both arms with parameter-matched baselines and was not read in full. |
+| At sixteen modules, sharing attention alone ends below cycling whole layers at equal stored weights and equal compute (validation loss, three seeds; two seeds of three held out) | Found no source for the comparison; one candidate unread | A second search after round 22 looked for attention-only against whole-layer sharing with storage held equal, at one depth or several. Every table read of models trained from scratch that holds both arms reports stored weights without equalising them: ALBERT (83M against 31M, a masked-LM encoder at twelve layers) and Subformer (27M against 24M, and against 41M for the widened whole-layer model; translation). Zhussip et al. run attention-only sharing at 12 and 24 layers with no whole-layer arm; ALBERT's depth sweep and Takase & Kiyono, MobileLLM and Dynamic Layer Tying have the whole-layer arm alone. In a pretrained model, Cao et al. set head-wise attention sharing against a layer-wise baseline at the same sharing ratio; what that baseline ties was not established. No source read measures which sublayer is cheaper to share as depth grows. The abstract of Muchane et al. names attention sharing and whole-layer sharing against parameter-matched unshared baselines, without saying the attention is shared across layers; two attempts to read it in full failed. |
 
 ## The design space and the loop
 

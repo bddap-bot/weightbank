@@ -615,10 +615,17 @@
   },
   {
    "id": "the-unshared-sixteen-module-model-had-its-best-learning-rate",
-   "priority": 3,
+   "priority": 1,
    "status": "open",
-   "statement": "The unshared sixteen-module model was not run above its best rate. Its long sweep ran 0.001 and 0.002 on seed 0 (0.9507, 0.9534) and stopped, by the one rule every cell is swept by, at the lower of the two, with 0.0005 untried at the long budget. One run settles it: the unshared cell at seed 0, 32,000 steps and rate 0.0005, about 2 GPU-hours. A loss at or above 0.9507 leaves round 25 as it stands; one below 0.9442, the shared model's seed 0, would undo it at that seed; between the two, the shared model's lead is smaller than round 25 gives. The rate is chosen per cell and is not an axis, so the loop cannot pick this; it stays listed until the run exists.",
-   "settle": []
+   "statement": "The unshared sixteen-module model was not run above its best rate. Its long sweep ran 0.001 and 0.002 on seed 0 (0.9507, 0.9534) and stopped, by the one rule every cell is swept by, at the lower of the two, with 0.0005 untried at the long budget. One run settles it: the unshared cell at seed 0, 32,000 steps and rate 0.0005, about 2 GPU-hours. A loss at or above 0.9507 leaves round 25 as it stands; one below 0.9442, the shared model's seed 0, would undo it at that seed; between the two, the shared model's lead is smaller than round 25 gives. The comparison below names the two rates and the one seed, so the loop can pick it; supported means the untried rate was no better at that seed, and open that it was lower: completing that rate to three seeds is then an edit of the comparison, made only where a status could change.",
+   "settle": [
+    {
+     "lower": {"modules": 16, "steps": 32000, "architecture": "modern"},
+     "higher": {"modules": 16, "steps": 32000, "architecture": "modern"},
+     "rates": {"lower": 0.001, "higher": 0.0005},
+     "seeds": [0]
+    }
+   ]
   },
   {
    "id": "sharing-attention-alone-beats-sharing-whole-modules-at-twelve-modules",
@@ -634,10 +641,17 @@
   },
   {
    "id": "the-whole-chunk-arm-at-sixteen-modules-had-its-best-learning-rate",
-   "priority": 2,
+   "priority": 1,
    "status": "open",
-   "statement": "The sixteen-module comparison is not an artefact of the rate sweep. The two arms were swept by one rule and it stopped at different places: the attention-only cell ran its long budget at rates 0.001, 0.002 and 0.004 (0.9443, 0.9442, 0.9519 on seed 0), the whole-chunk cell at 0.001 and 0.002 alone (0.9521, 0.9491), because its best rate at the long budget was also its best at the short one and led by less than 0.005. So the whole-chunk arm ended at the top of the rates it ran, with 0.004 untried. One run settles it: the whole-chunk cell at seed 0, 32,000 steps and rate 0.004, about 2.4 GPU-hours. A loss at or above 0.9491 leaves the comparison as it stands; a lower one means the whole-chunk arm was run below its best rate and the pair has to be read again at that rate with three seeds. The ledger's comparisons are between cells, and the rate is chosen per cell, not an axis, so this has no comparison the loop can pick; it stays listed until the run exists.",
-   "settle": []
+   "statement": "The sixteen-module comparison is not an artefact of the rate sweep. The two arms were swept by one rule and it stopped at different places: the attention-only cell ran its long budget at rates 0.001, 0.002 and 0.004 (0.9443, 0.9442, 0.9519 on seed 0), the whole-chunk cell at 0.001 and 0.002 alone (0.9521, 0.9491), because its best rate at the long budget was also its best at the short one and led by less than 0.005. So the whole-chunk arm ended at the top of the rates it ran, with 0.004 untried. One run settles it: the whole-chunk cell at seed 0, 32,000 steps and rate 0.004, about 2.4 GPU-hours. A loss at or above 0.9491 leaves the comparison as it stands; a lower one means the whole-chunk arm was run below its best rate and the pair has to be read again at that rate with three seeds. The comparison below names the two rates and the one seed, so the loop can pick it; supported means the untried rate was no better at that seed, and open that it was lower: completing that rate to three seeds is then an edit of the comparison, made only where a status could change.",
+   "settle": [
+    {
+     "lower": {"shared": "both", "chunks": 12, "modules": 16, "steps": 32000, "architecture": "modern"},
+     "higher": {"shared": "both", "chunks": 12, "modules": 16, "steps": 32000, "architecture": "modern"},
+     "rates": {"lower": 0.002, "higher": 0.004},
+     "seeds": [0]
+    }
+   ]
   },
   {
    "id": "a-map-training-can-reorder-from-the-mod-map-beats-the-mod-map",
