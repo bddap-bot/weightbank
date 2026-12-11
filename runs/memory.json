@@ -58,5 +58,11 @@
   "inference_window_bytes": 59758592,
   "inference_batch_bytes": 677314560,
   "training_bytes": 3893798912
+ },
+ "l16-modern": {
+  "weights_bytes": 51027200,
+  "inference_window_bytes": 77976576,
+  "inference_batch_bytes": 569014784,
+  "training_bytes": 3921135616
  }
 }

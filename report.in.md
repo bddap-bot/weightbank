@@ -241,6 +241,26 @@ so how much of the narrowing is the longer training and how much the rate is not
 seed 0 the whole-chunk cell did better at rate 0.002 than at 0.001 at this budget (1.0193);
 the attention-only cell at its best short rate is 0.0127 below that run too.
 
+Round 25 trained the unshared model the two sixteen-module cells are cut down from:
+sixteen modern modules at width 256 that each own their weights, 12,756,800 stored, the
+compute of both. It reaches 0.9496 (0.9507, 0.9483, 0.9497) at rate 0.001. The model
+sharing four attention chunks, with 24.8% fewer stored weights, is below it at every seed,
+by 0.0065, 0.0028 and 0.0065 on validation loss and by 0.0051, 0.0041 and 0.0062 on the
+held-out loss, so `sharing-attention-alone-costs-loss-at-equal-compute-at-sixteen-modules`
+is refuted: at this depth and budget the shared model is the better one outright, where at
+eight modules three seeds did not separate the two. The twelve whole chunks sit level with
+the unshared model (+0.0016, +0.0012 and -0.0009, unshared minus whole;
+`cycling-whole-layers-costs-loss-at-equal-compute-at-sixteen-modules` is open). So at
+sixteen modules both ways of sharing drop a quarter of the weights at no loss shown, and
+sharing attention alone ends lower than the unshared model as well. What this does not
+show is why. At 32,000 steps a run draws 524 million bytes from a training text of 90
+million, about six times its length; a model with fewer free weights may be ahead because it fits the
+training text less closely, which more data or a regulariser on the unshared model could
+undo, and no cell here tests that. The unshared cell's long sweep ran 0.001 and 0.002 and
+chose the lower, with 0.0005 untried at the long budget. Both doubts are in the ledger: the
+pair at 128,000 steps, which the loop prices at 61.3 GPU-hours, and the unshared cell at rate
+0.0005.
+
 The fixed map is not new: sending module i to chunk i mod N is the cycle strategy of Takase
 and Kiyono (2021, "Lessons on Parameter Sharing across Layers in Transformers",
 arXiv:2104.06022), which stacks M layers with independent parameters and repeats them in

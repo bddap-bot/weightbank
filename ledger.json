@@ -574,14 +574,47 @@
   {
    "id": "sharing-attention-alone-costs-loss-at-equal-compute-at-sixteen-modules",
    "priority": 2,
-   "status": "open",
-   "statement": "What the dropped weights cost at depth: the unshared modern model of sixteen modules at width 256, which stores 12,756,800 weights and computes what the shared models compute, reaches a lower loss than sixteen modules sharing four attention chunks, which store 9,598,784, 24.8% fewer. At eight modules three seeds did not separate two attention chunks from the unshared model. Supported would put a price on the quarter of the weights attention-only sharing drops at sixteen modules; open, that none is shown, as at eight; refuted, that the shared model is the better one outright. The unshared sixteen-module cell has no runs: three short runs, a long sweep of at least two and two more seeds, which the loop prices at 9.3 GPU-hours; round 22 took 1.3 times its estimate.",
+   "status": "refuted",
+   "statement": "What the dropped weights cost at depth: the unshared modern model of sixteen modules at width 256, which stores 12,756,800 weights and computes what the shared models compute, reaches a lower loss than sixteen modules sharing four attention chunks, which store 9,598,784, 24.8% fewer. At eight modules three seeds did not separate two attention chunks from the unshared model. Supported would put a price on the quarter of the weights attention-only sharing drops at sixteen modules; open, that none is shown, as at eight; refuted, that the shared model is the better one outright. Round 25 ran the unshared cell: it ended above the shared model at every seed, by 0.0065, 0.0028 and 0.0065, so this is refuted and the shared model is the better one at this depth and budget.",
    "settle": [
     {
      "lower": {"modules": 16, "steps": 32000, "architecture": "modern"},
-     "higher": {"shared": "attn", "modules": 16, "steps": 32000, "architecture": "modern"}
+     "higher": {"shared": "attn", "modules": 16, "steps": 32000, "architecture": "modern"},
+     "differences": [0.0065, 0.0028, 0.0065]
     }
    ]
+  },
+  {
+   "id": "cycling-whole-layers-costs-loss-at-equal-compute-at-sixteen-modules",
+   "priority": 2,
+   "status": "open",
+   "statement": "The published form of sharing against the unshared model at depth: the unshared modern model of sixteen modules (12,756,800 stored weights) reaches a lower loss than sixteen modules cycling through twelve whole chunks (9,602,544, 24.7% fewer), which compute the same. Both cells have their runs, so the status is computed from them. Supported would put a price on the quarter of the weights whole-layer cycling drops; open, that none is shown; refuted, that cycling whole layers is better outright, as sharing attention alone is at this depth.",
+   "settle": [
+    {
+     "lower": {"modules": 16, "steps": 32000, "architecture": "modern"},
+     "higher": {"shared": "both", "chunks": 12, "modules": 16, "steps": 32000, "architecture": "modern"},
+     "differences": [0.0016, 0.0012, -0.0009]
+    }
+   ]
+  },
+  {
+   "id": "sharing-attention-alone-beats-the-unshared-model-at-sixteen-modules-with-four-times-the-steps",
+   "priority": 3,
+   "status": "open",
+   "statement": "Whether the shared model's lead over the unshared one at sixteen modules is an effect of the short budget: at 128,000 steps, four times the budget it was found at, sixteen modern modules sharing four attention chunks still reach a lower loss than the unshared sixteen-module model. At 32,000 steps a run draws about six times the length of the training text, so the fewer free weights of the shared model may help by fitting the training text less closely; with four times the steps that would show as the unshared model falling further behind, and a lead that came only from slower early progress of the unshared model would show as the gap closing. Supported would make the result one about what the models can reach, refuted or open one about a budget. Neither cell has runs at this budget; the loop prices the pair at 61.3 GPU-hours.",
+   "settle": [
+    {
+     "lower": {"shared": "attn", "modules": 16, "steps": 128000, "architecture": "modern"},
+     "higher": {"modules": 16, "steps": 128000, "architecture": "modern"}
+    }
+   ]
+  },
+  {
+   "id": "the-unshared-sixteen-module-model-had-its-best-learning-rate",
+   "priority": 3,
+   "status": "open",
+   "statement": "The unshared sixteen-module model was not run above its best rate. Its long sweep ran 0.001 and 0.002 on seed 0 (0.9507, 0.9534) and stopped, by the one rule every cell is swept by, at the lower of the two, with 0.0005 untried at the long budget. One run settles it: the unshared cell at seed 0, 32,000 steps and rate 0.0005, about 2 GPU-hours. A loss at or above 0.9507 leaves round 25 as it stands; one below 0.9442, the shared model's seed 0, would undo it at that seed; between the two, the shared model's lead is smaller than round 25 gives. The rate is chosen per cell and is not an axis, so the loop cannot pick this; it stays listed until the run exists.",
+   "settle": []
   },
   {
    "id": "sharing-attention-alone-beats-sharing-whole-modules-at-twelve-modules",
@@ -1209,6 +1242,31 @@
    "differences": [-0.0141, -0.0148, -0.0148],
    "reading": "8000/attn-l16-modern reached 1.0069 nats per byte with 9,598,784 stored weights at rate 0.001; 8000/both-c12-l16-modern reached 1.0214 with 9,602,544 at rate 0.001. Lower minus higher by seed: -0.0141, -0.0148, -0.0148. sharing-attention-alone-beats-sharing-whole-modules-at-sixteen-modules-and-8000-steps went from open to supported.",
    "note": "In plain words: the sixteen-module result is there at a quarter of the training budget too, and larger. At 8,000 steps and the first-budget rate of 0.001, sixteen modern modules sharing four attention chunks reach 1.0069 (1.0066, 1.0077, 1.0063) with 9,598,784 stored weights; sixteen cycling through twelve whole chunks reach 1.0214 (1.0207, 1.0225, 1.0211) with 9,602,544. Attention-only minus whole by seed: -0.0141, -0.0148, -0.0148, so the hypothesis is supported, and on the held-out loss the seeds agree: 0.9998, 0.9990 and 0.9996 against 1.0133, 1.0139 and 1.0134, -0.0135, -0.0149 and -0.0138. On validation loss the difference at 8,000 steps is three times the one at 32,000 (0.0046 on average). The two budgets trained at different rates, 0.001 here and 0.002 there, so how much of that narrowing is the longer training and how much the rate is not separated. Both cells trained at 0.001, as every 8,000-step cell does. At seed 0 the whole-chunk cell also ran 0.002 at this budget and did better there, 1.0193; against that run the attention-only cell at its own best short rate is still 0.0127 lower, one seed. 4 runs, 2.6 GPU-hours against an estimate of 2.1; no run was lost."
+  },
+  {
+   "hypothesis": "sharing-attention-alone-costs-loss-at-equal-compute-at-sixteen-modules",
+   "lower": {"modules": 16, "steps": 32000, "architecture": "modern"},
+   "higher": {"shared": "attn", "modules": 16, "steps": 32000, "architecture": "modern"},
+   "budget_gpu_hours": 18.0,
+   "estimated_gpu_hours": 9.3,
+   "why": "sharing-attention-alone-costs-loss-at-equal-compute-at-sixteen-modules (priority 2) is the highest-priority open hypothesis with an unfinished comparison that fits 18 GPU-hours; the cheapest is 32000/l16-modern against 32000/attn-l16-modern, estimated at 9.3 GPU-hours.",
+   "runs": [
+    "runs/32000/l16-modern-lr0.001-s0.json",
+    "runs/32000/l16-modern-lr0.001-s1.json",
+    "runs/32000/l16-modern-lr0.001-s2.json",
+    "runs/32000/l16-modern-lr0.002-s0.json",
+    "runs/8000/l16-modern-lr0.0005-s0.json",
+    "runs/8000/l16-modern-lr0.001-s0.json",
+    "runs/8000/l16-modern-lr0.002-s0.json"
+   ],
+   "rows": ["32000/l16-modern", "8000/l16-modern"],
+   "gpu_hours": 9.2,
+   "statuses": {
+    "sharing-attention-alone-costs-loss-at-equal-compute-at-sixteen-modules": ["open", "refuted"]
+   },
+   "differences": [0.0065, 0.0028, 0.0065],
+   "reading": "32000/l16-modern reached 0.9496 nats per byte with 12,756,800 stored weights at rate 0.001; 32000/attn-l16-modern reached 0.9443 with 9,598,784 at rate 0.002. Lower minus higher by seed: +0.0065, +0.0028, +0.0065. sharing-attention-alone-costs-loss-at-equal-compute-at-sixteen-modules went from open to refuted.",
+   "note": "In plain words: at sixteen modules the model that shares attention is not paying for the weights it drops; it ends below the unshared model that computes the same. The unshared modern model of sixteen modules at width 256 stores 12,756,800 weights and reaches 0.9496 at rate 0.001 (0.9507, 0.9483, 0.9497). The same sixteen modules sharing four attention chunks store 9,598,784, 24.8% fewer, and reach 0.9443 at rate 0.002 (0.9442, 0.9455, 0.9432). Unshared minus shared by seed: +0.0065, +0.0028, +0.0065, so the hypothesis that sharing costs loss at equal compute is refuted at this depth: the shared model is lower at every seed. The held-out loss agrees: 0.9475, 0.9482 and 0.9475 against 0.9424, 0.9441 and 0.9413, +0.0051, +0.0041 and +0.0062. At eight modules three seeds did not separate the two. The same unshared runs sit level with the twelve whole chunks of round 22 (0.9489; 0.9491, 0.9471, 0.9506): unshared minus whole chunks +0.0016, +0.0012, -0.0009, no side, which is now in the ledger as its own hypothesis, computed from runs that exist. So at sixteen modules cycling whole layers saves a quarter of the weights at no loss shown, and sharing attention alone saves the same quarter and ends lower than both on validation loss. What the round does not show. One budget: at 32,000 steps of 64 windows of 256 bytes a run draws 524 million bytes from a training text of 90 million, about six times its length, so a model with fewer free weights may be ahead here because it fits the training text less closely, an effect that more data or a regulariser on the unshared model could remove; no cell here tests that. One rate sweep: the unshared cell ran its long budget at 0.001 and 0.002 on seed 0 (0.9507, 0.9534) and chose the lower, the bottom of the rates it ran, with 0.0005 untried at the long budget (at 8,000 steps 0.0005 was its worst). One size, one dataset, three seeds. The unshared cell trained inside the card's memory, 3,739 MiB at its peak. 7 runs, 9.2 GPU-hours against an estimate of 9.3; no run was lost."
   }
  ],
  "cells": [
@@ -2261,6 +2319,43 @@
     {"file": "runs/32000/full-lr0.002-s1.json", "rate": 0.002, "seed": 1, "loss": 0.9843, "seconds": 1569},
     {"file": "runs/32000/full-lr0.002-s2.json", "rate": 0.002, "seed": 2, "loss": 0.9837, "seconds": 1509},
     {"file": "runs/32000/full-lr0.004-s0.json", "rate": 0.004, "seed": 0, "loss": 0.984, "seconds": 1865}
+   ]
+  },
+  {
+   "cell": {"modules": 16, "steps": 32000, "architecture": "modern"},
+   "stored_weights": 12756800,
+   "rate": 0.001,
+   "loss": 0.9496,
+   "seed_sd": 0.0012,
+   "runs": [
+    {
+     "file": "runs/32000/l16-modern-lr0.001-s0.json",
+     "rate": 0.001,
+     "seed": 0,
+     "loss": 0.9507,
+     "seconds": 7023
+    },
+    {
+     "file": "runs/32000/l16-modern-lr0.001-s1.json",
+     "rate": 0.001,
+     "seed": 1,
+     "loss": 0.9483,
+     "seconds": 6756
+    },
+    {
+     "file": "runs/32000/l16-modern-lr0.001-s2.json",
+     "rate": 0.001,
+     "seed": 2,
+     "loss": 0.9497,
+     "seconds": 7004
+    },
+    {
+     "file": "runs/32000/l16-modern-lr0.002-s0.json",
+     "rate": 0.002,
+     "seed": 0,
+     "loss": 0.9534,
+     "seconds": 6994
+    }
    ]
   },
   {
@@ -3427,6 +3522,33 @@
     {"file": "runs/8000/full-lr0.001-s1.json", "rate": 0.001, "seed": 1, "loss": 1.0744, "seconds": 409},
     {"file": "runs/8000/full-lr0.001-s2.json", "rate": 0.001, "seed": 2, "loss": 1.0772, "seconds": 426},
     {"file": "runs/8000/full-lr0.002-s0.json", "rate": 0.002, "seed": 0, "loss": 1.0538, "seconds": 397}
+   ]
+  },
+  {
+   "cell": {"modules": 16, "steps": 8000, "architecture": "modern"},
+   "stored_weights": 12756800,
+   "runs": [
+    {
+     "file": "runs/8000/l16-modern-lr0.0005-s0.json",
+     "rate": 0.0005,
+     "seed": 0,
+     "loss": 1.028,
+     "seconds": 1750
+    },
+    {
+     "file": "runs/8000/l16-modern-lr0.001-s0.json",
+     "rate": 0.001,
+     "seed": 0,
+     "loss": 1.0199,
+     "seconds": 1848
+    },
+    {
+     "file": "runs/8000/l16-modern-lr0.002-s0.json",
+     "rate": 0.002,
+     "seed": 0,
+     "loss": 1.0226,
+     "seconds": 1795
+    }
    ]
   },
   {
