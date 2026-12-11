@@ -42,7 +42,7 @@ from weightbank.configs import (
     plain_words,
     rate_source,
 )
-from weightbank.ledger import ABANDONED, SEEDS, STEPS, Cell, Ledger, Row
+from weightbank.ledger import ABANDONED, NAMED_SEEDS, RATES, SEEDS, SIDES, STEPS, Cell, Ledger, Row
 from weightbank.model import FREED_LEAN, HELD_LEAN, KEPT_GAIN, KEPT_SHARE, MAP_LEAD, Fixed
 from weightbank.sweep import (
     FIRST_RATE,
@@ -672,7 +672,12 @@ def hypotheses_table(ledger: Ledger) -> str:
     rows = []
     for hypothesis in sorted(ledger.hypotheses, key=lambda hypothesis: int(hypothesis["priority"])):
         settle = [
-            f"{cell_text(ledger, comparison['lower'])} below {cell_text(ledger, comparison['higher'])}: "
+            " below ".join(
+                cell_text(ledger, comparison[side]) + (f" at rate {comparison[RATES][side]:g}" if RATES in comparison else "")
+                for side in SIDES
+            )
+            + (f", seed{'s' * (len(comparison[NAMED_SEEDS]) > 1)} {', '.join(map(str, comparison[NAMED_SEEDS]))} alone" if NAMED_SEEDS in comparison else "")
+            + ": "
             + (", ".join(f"{difference:+.4f}" for difference in comparison["differences"]) if "differences" in comparison else comparison.get(ABANDONED, "not run"))
             for comparison in hypothesis["settle"]
         ]

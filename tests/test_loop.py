@@ -169,6 +169,36 @@ def test_a_round_trains_what_the_comparison_lacks_and_records_what_changed(monke
     assert len(Ledger.read().rounds) == 1 and len(trained) == 7
 
 
+def test_a_comparison_that_names_its_rates_trains_those_runs_and_no_sweep(monkeypatch: pytest.MonkeyPatch) -> None:
+    trained = trainer(monkeypatch)
+    monkeypatch.setattr(report, "main", lambda ledger: None)
+    monkeypatch.setattr("sys.argv", ["loop", "--gpu-hours", "1"])
+    doubt = {"lower": TWO, "higher": TWO, "rates": {"lower": 2e-3, "higher": 4e-3}, "seeds": [0]}
+    made = ledger({**hypothesis("rate", 1), "settle": [doubt]}, hypothesis("pair", 2, (CORRECTED, TWO)))
+    assert loop.cost(made, made.hypotheses[0]["settle"][0]) == pytest.approx(32000 * 0.1 / 3600)
+    made.write()
+    loop.main()
+    assert trained == [Plan("both-c2", 0, 32000, 4e-3)]
+    after = Ledger.read()
+    (entry,) = after.rounds
+    assert entry["rates"] == doubt["rates"] and entry["seeds"] == [0]
+    assert "32000/both-c2 at rate 0.002 against 32000/both-c2 at rate 0.004" in entry["why"]
+    assert entry["differences"] == [0.097] and entry["statuses"] == {}
+    assert "at rate 0.004. Lower minus higher by seed (seed 0 alone): +0.0970. No status changed." in entry["reading"]
+    assert after.hypotheses[0]["status"] == OPEN
+    again = loop.choose(after, 100.0)
+    assert again is not None and again.hypothesis["id"] == "pair"
+    after.hypotheses[0]["settle"][0].pop("seeds")
+    after.refresh(train.RUNS)
+    after.write()
+    loop.main()
+    assert trained[1:] == [Plan("both-c2", 1, 32000, 4e-3), Plan("both-c2", 2, 32000, 4e-3)]
+    after = Ledger.read()
+    assert after.rounds[1]["statuses"] == {"rate": [OPEN, REFUTED]}
+    row = after.row(after.cell(TWO))
+    assert row is not None and row.rate == 4e-3
+
+
 def test_a_round_that_lacks_both_cells_trains_them_seed_by_seed(monkeypatch: pytest.MonkeyPatch) -> None:
     trained = trainer(monkeypatch)
     monkeypatch.setattr(report, "main", lambda ledger: None)

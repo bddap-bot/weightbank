@@ -175,6 +175,41 @@ def test_a_verdict_needs_every_seed_on_one_side_and_a_mean_beyond_the_seed_sprea
     assert verdict([1.10, 1.11, 1.12], [1.20, 1.21, 1.115]) == OPEN
 
 
+def test_fewer_seeds_than_three_can_close_a_doubt_and_never_open_a_finding() -> None:
+    assert verdict([1.1], [1.2]) == SUPPORTED
+    assert verdict([1.1], [1.1]) == SUPPORTED
+    assert verdict([1.2], [1.1]) == OPEN
+    assert verdict([1.1, 1.3], [1.2, 1.2]) == OPEN
+
+
+def test_a_comparison_that_names_its_rates_reads_those_rates_at_its_seeds() -> None:
+    cell: Cell = {"shared": "both", STEPS: 32000}
+    runs = [RunRow("", rate, seed, loss + seed / 100, 1.0) for rate, loss in ((1e-3, 1.2), (2e-3, 1.1)) for seed in SEEDS]
+    ledger = Ledger({**fields(), "hypotheses": []})
+    ledger.rows = [Row(ledger.cell(cell), 1, [*runs, RunRow("", 4e-3, 0, 1.0, 1.0)])]
+    rates = {"lower": 2e-3, "higher": 4e-3}
+    assert ledger.losses({"lower": cell, "higher": cell, "rates": rates, "seeds": [0]}) == ([1.1], [1.0])
+    assert ledger.losses({"lower": cell, "higher": cell, "rates": rates}) is None
+    assert ledger.losses({"lower": cell, "higher": cell, "rates": {"lower": 2e-3, "higher": 1e-3}}) == ([1.1, 1.11, 1.12], [1.2, 1.21, 1.22])
+
+
+@pytest.mark.parametrize(
+    "comparison",
+    [
+        {"lower": {STEPS: 32000}, "higher": {"shared": "both", STEPS: 32000}, "rates": {"lower": 1e-3, "higher": 2e-3}},
+        {"lower": {STEPS: 32000}, "higher": {STEPS: 32000}, "rates": {"lower": 1e-3, "higher": 1e-3}},
+        {"lower": {STEPS: 32000}, "higher": {STEPS: 32000}, "rates": {"higher": 2e-3}},
+        {"lower": {STEPS: 32000}, "higher": {STEPS: 32000}, "rates": {"lower": 1e-3, "higher": 2e-3}, "seeds": [3]},
+        {"lower": {STEPS: 32000}, "higher": {STEPS: 32000}, "rates": {"lower": 1e-3, "higher": 2e-3}, "seeds": []},
+        {"lower": {STEPS: 32000}, "higher": {STEPS: 32000}, "seeds": [0]},
+    ],
+)
+def test_named_rates_compare_one_cell_with_itself_at_two_rates(comparison: dict[str, Any]) -> None:
+    added = {**fields(), "hypotheses": [{"id": "doubt", "priority": 1, "status": OPEN, "statement": "", "settle": [comparison]}]}
+    with pytest.raises(ValueError, match="compare one cell with itself"):
+        Ledger(added)
+
+
 def test_a_cell_with_two_complete_rates_reports_the_better_one() -> None:
     runs = [RunRow("", rate, seed, loss + seed / 100, 1.0) for rate, loss in ((1e-3, 1.2), (2e-3, 1.1)) for seed in SEEDS]
     row = Row({STEPS: 8000}, 1, [*runs, RunRow("", 4e-3, 0, 1.0, 1.0)])

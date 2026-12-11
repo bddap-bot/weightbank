@@ -12,7 +12,7 @@ from typing import Any
 
 from weightbank import memory, report, train
 from weightbank.configs import model_config, rate_source
-from weightbank.ledger import ABANDONED, OPEN, SIDES, STEPS, Cell, Ledger
+from weightbank.ledger import ABANDONED, NAMED_SEEDS, OPEN, RATES, SEEDS, SIDES, STEPS, Cell, Ledger, named_seeds
 from weightbank.sweep import LONG_STEPS, Stuck, least_steps, protocol
 
 FREE_MIB = 4096
@@ -79,6 +79,25 @@ def owed(ledger: Ledger, comparison: dict[str, Any]) -> list[Cell]:
     return cells
 
 
+def named_lacking(ledger: Ledger, comparison: dict[str, Any]) -> list[train.Plan]:
+    cell = ledger.cell(comparison["lower"])
+    steps = cell[STEPS]
+    assert isinstance(steps, int)
+    plans = [
+        train.Plan(ledger.name(cell), seed, steps, comparison[RATES][side])
+        for seed in named_seeds(comparison)
+        for side in reversed(SIDES)
+    ]
+    return [plan for plan in plans if not plan.path.exists()]
+
+
+def cost(ledger: Ledger, comparison: dict[str, Any]) -> float:
+    if RATES not in comparison:
+        return sum(hours(ledger, cell) for cell in owed(ledger, comparison))
+    pace = seconds_per_step(ledger, ledger.cell(comparison["lower"]))
+    return sum(plan.steps for plan in named_lacking(ledger, comparison)) * pace / 3600
+
+
 def unfinished(hypothesis: dict[str, Any]) -> list[dict[str, Any]]:
     return [
         comparison
@@ -96,7 +115,7 @@ def choose(ledger: Ledger, budget: float) -> Choice | None:
         costs = {}
         for index, comparison in enumerate(unsettled):
             try:
-                costs[index] = sum(hours(ledger, cell) for cell in owed(ledger, comparison))
+                costs[index] = cost(ledger, comparison)
             except Stuck as error:
                 passed_over.append(f"{hypothesis['id']} (priority {hypothesis['priority']}, a sweep that cannot go on: {error})")
         if not costs:
@@ -109,7 +128,10 @@ def choose(ledger: Ledger, budget: float) -> Choice | None:
 
 
 def why(ledger: Ledger, choice: Choice, budget: float) -> str:
-    lower, higher = (ledger.key(cell) for cell in sides(ledger, choice.comparison))
+    lower, higher = (
+        ledger.key(cell) + (f" at rate {choice.comparison[RATES][side]:g}" if RATES in choice.comparison else "")
+        for cell, side in zip(sides(ledger, choice.comparison), SIDES)
+    )
     text = (
         f"{choice.hypothesis['id']} (priority {choice.hypothesis['priority']}) is the highest-priority open hypothesis "
         f"with an unfinished comparison that fits {budget:g} GPU-hours; the cheapest is {lower} against {higher}, "
@@ -127,6 +149,8 @@ def complete(ledger: Ledger, cell: Cell) -> bool:
 
 def lacking(ledger: Ledger, entry: dict[str, Any]) -> list[train.Plan]:
     ledger.refresh(train.RUNS)
+    if RATES in entry:
+        return named_lacking(ledger, entry)
     # A comparison is read seed against seed, so a round cut short should hold at most one seed without its pair.
     return sorted(
         (
@@ -173,6 +197,7 @@ def begin(ledger: Ledger, budget: float) -> dict[str, Any] | None:
         "hypothesis": choice.hypothesis["id"],
         "lower": choice.comparison["lower"],
         "higher": choice.comparison["higher"],
+        **{key: choice.comparison[key] for key in (RATES, NAMED_SEEDS) if key in choice.comparison},
         "budget_gpu_hours": budget,
         "estimated_gpu_hours": round(choice.hours, 1),
         "why": why(ledger, choice, budget),
@@ -202,25 +227,35 @@ def finish(ledger: Ledger, entry: dict[str, Any], stuck: str | None = None) -> N
         if hypothesis["id"] == entry["hypothesis"]
         for comparison in hypothesis["settle"]
         if sides(ledger, comparison) == sides(ledger, entry)
+        and all(comparison.get(key) == entry.get(key) for key in (RATES, NAMED_SEEDS))
     ]
     if not named:
         raise ValueError(f"the unfinished round's comparison is no longer under {entry['hypothesis']} in the ledger")
     comparison = named[0]
     if "differences" in comparison:
         lower, higher = (ledger.row(cell) for cell in sides(ledger, entry))
-        assert lower is not None and higher is not None and lower.losses is not None and higher.losses is not None
+        losses = ledger.losses(comparison)
+        assert lower is not None and higher is not None and losses is not None
+        rates = comparison.get(RATES) or {"lower": lower.rate, "higher": higher.rate}
+        seeds = named_seeds(comparison)
         entry["differences"] = comparison["differences"]
         entry["reading"] = (
-            f"{ledger.key(lower.cell)} reached {fmean(lower.losses):.4f} nats per byte with {lower.stored_weights:,} "
-            f"stored weights at rate {lower.rate:g}; {ledger.key(higher.cell)} reached {fmean(higher.losses):.4f} with "
-            f"{higher.stored_weights:,} at rate {higher.rate:g}. Lower minus higher by seed: "
+            f"{ledger.key(lower.cell)} reached {fmean(losses[0]):.4f} nats per byte with {lower.stored_weights:,} "
+            f"stored weights at rate {rates['lower']:g}; {ledger.key(higher.cell)} reached {fmean(losses[1]):.4f} with "
+            f"{higher.stored_weights:,} at rate {rates['higher']:g}. Lower minus higher by seed"
+            + ("" if seeds == list(SEEDS) else f" (seed{'s' if len(seeds) > 1 else ''} {', '.join(map(str, seeds))} alone)")
+            + ": "
             + ", ".join(f"{difference:+.4f}" for difference in comparison["differences"])
             + ". "
             + ("; ".join(f"{name} went from {was} to {now}" for name, (was, now) in changed.items()) or "No status changed")
             + "."
         )
     else:
-        comparison[ABANDONED] = stuck or "its runs ended without three finite seeds at one rate on both sides"
+        comparison[ABANDONED] = stuck or (
+            "its named runs did not all end with a finite loss"
+            if RATES in comparison
+            else "its runs ended without three finite seeds at one rate on both sides"
+        )
         entry["reading"] = f"The comparison is abandoned: {comparison[ABANDONED]}. No round picks it again while the ledger marks it so."
 
 

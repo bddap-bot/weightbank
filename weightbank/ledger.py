@@ -16,6 +16,8 @@ SUPPORTED = "supported"
 REFUTED = "refuted"
 SIDES = ("lower", "higher")
 ABANDONED = "abandoned"
+RATES = "rates"
+NAMED_SEEDS = "seeds"
 
 Value = int | str
 Cell = dict[str, Value]
@@ -78,6 +80,9 @@ class Row:
 
 def verdict(lower: list[float], higher: list[float]) -> str:
     differences = [ours - theirs for ours, theirs in zip(lower, higher, strict=True)]
+    if len(differences) < len(SEEDS):
+        # A rate sweep reads one seed, so fewer seeds than a comparison's three can close a doubt about a rate and never open a finding.
+        return SUPPORTED if all(difference <= 0 for difference in differences) else OPEN
     if abs(fmean(differences)) <= max(stdev(lower), stdev(higher)):
         return OPEN
     if all(difference < 0 for difference in differences):
@@ -85,6 +90,11 @@ def verdict(lower: list[float], higher: list[float]) -> str:
     if all(difference > 0 for difference in differences):
         return REFUTED
     return OPEN
+
+
+def named_seeds(comparison: dict[str, Any]) -> list[int]:
+    seeds: list[int] = comparison.get(NAMED_SEEDS, list(SEEDS))
+    return seeds
 
 
 def render(value: Any, depth: int = 0, room: int = LINE) -> str:
@@ -129,6 +139,19 @@ class Ledger:
             }
             for hypothesis in fields["hypotheses"]
         ]
+        for hypothesis in self.hypotheses:
+            for comparison in hypothesis["settle"]:
+                if RATES not in comparison and NAMED_SEEDS not in comparison:
+                    continue
+                rates = comparison.get(RATES, {})
+                if (
+                    comparison["lower"] != comparison["higher"]
+                    or set(rates) != set(SIDES)
+                    or rates["lower"] == rates["higher"]
+                    or not named_seeds(comparison)
+                    or not set(named_seeds(comparison)) <= set(SEEDS)
+                ):
+                    raise ValueError(f"{hypothesis['id']}: named {RATES} compare one cell with itself at two rates and seeds among {SEEDS}")
         if len({hypothesis["id"] for hypothesis in self.hypotheses}) != len(self.hypotheses):
             raise ValueError("two hypotheses share an id")
         self.rounds: list[dict[str, Any]] = [dict(entry) for entry in fields["rounds"]]
@@ -220,7 +243,15 @@ class Ledger:
 
     def losses(self, comparison: dict[str, Any]) -> tuple[list[float], list[float]] | None:
         lower, higher = (self.row(self.cell(comparison[side])) for side in SIDES)
-        if lower is None or higher is None or lower.losses is None or higher.losses is None:
+        if lower is None or higher is None:
+            return None
+        if RATES in comparison:
+            seeds = named_seeds(comparison)
+            at = [row.at(comparison[RATES][side]) for row, side in zip((lower, higher), SIDES)]
+            if not all(math.isfinite(losses.get(seed, math.inf)) for losses in at for seed in seeds):
+                return None
+            return [at[0][seed] for seed in seeds], [at[1][seed] for seed in seeds]
+        if lower.losses is None or higher.losses is None:
             return None
         return lower.losses, higher.losses
 

@@ -190,7 +190,16 @@ four lists:
   computed, never written by hand. A comparison is finished when both cells have three
   seeds at one learning rate. A hypothesis is `supported` when every comparison is finished
   and in each the lower cell wins at every seed by a mean margin above both cells' seed
-  spread, `refuted` when it loses so in each, and `open` otherwise. One with no comparison
+  spread, `refuted` when it loses so in each, and `open` otherwise. A doubt about a cell's
+  learning rate is a comparison of the cell with itself that names the two rates,
+  `"rates": {"lower": r, "higher": r}`, and the seed, `"seeds": [0]`: the loop trains
+  exactly the named runs that are missing and no sweep, and the comparison is finished when
+  they exist. At fewer than three seeds it can only close the doubt, as a rate sweep
+  does at one seed: `supported` when the first rate is no higher at each seed, `open`
+  otherwise, and the loop does not pick it again. Completing the second rate is an edit:
+  remove `seeds`, and the loop trains the other seeds; the comparison then reads by the
+  rule for three seeds, and the cell's row reports whichever complete rate has the lower
+  mean, so every comparison that names the cell is read again at it. One with no comparison
   stays listed and is never picked.
 - **`rounds`.** What each round of the loop picked, why, and what it changed.
 
