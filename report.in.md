@@ -62,22 +62,50 @@ not a way to compute less. What of it is prior art: each of its parts, in kind. 
 layers, the cyclic map, sharing attention alone and what it costs at equal compute, a small loss or none for
 fewer weights, are each published (the section "Prior art"), at larger scales
 than this one and in settings that do not all agree. This repository adds measurements of them in one small byte-level model, on
-one dataset, at one size, and nothing yet that a reader could not take from a published
-method. The comparison that could change that has been run once and did not settle: against
-the published cyclic sharing of whole layers at stored weights 0.04% apart and equal compute,
-sharing attention alone ends lower at two seeds and not at the third (round 20, below).
-A harder form of it, one attention chunk, which stores 5.4% fewer weights, against the same
-whole chunks, lost at every seed
-(round 21): of the two bank sizes tried, two attention chunks is the one that three seeds did not
-separate from the unshared model, and at that size it is not shown to be better than the published form. So at
-eight modules the design beats a narrowed model of its storage, is not separated
-from the unshared model of its compute, and nothing in it is shown that others could not
-already take from published work. At sixteen modules the same pair came apart (round 22,
-below): four attention chunks ended below twelve whole chunks, at stored weights 0.04%
-apart and equal compute, at every seed on validation loss, by 0.0049, 0.0016 and 0.0074,
-and on the held-out loss at two seeds of three. It is one size, one dataset and three
-seeds, the difference is about half a percent of the loss, and what a reader would ask of
-it next is in the ledger as open hypotheses.
+one dataset. At eight modules that is all it adds. Against the published cyclic sharing of
+whole layers at stored weights 0.04% apart and equal compute, sharing attention alone ends
+lower at two seeds and not at the third (round 20, below), and one attention chunk, which
+stores 5.4% fewer weights, loses to the same whole chunks at every seed (round 21). So at
+eight modules the design beats a narrowed model of its storage, is not separated from the
+unshared model of its compute, and nothing in it is shown that others could not already
+take from published work.
+
+At sixteen modules there is more. Four attention chunks for sixteen modules of width 256
+store 9,598,784 weights, 75.2% of the unshared model's 12,756,800, at the unshared model's
+compute per token, and at 32,000 steps they reach 0.9443 nats per byte. That is below the
+unshared model at every seed (0.9496; by 0.0065, 0.0028 and 0.0065, and on the held-out
+loss by 0.0051, 0.0041 and 0.0062; round 25), and below twelve whole chunks cycled, the
+published form at stored weights 0.04% apart and the same compute, at every seed on
+validation loss (0.9489; by 0.0049, 0.0016 and 0.0074) and at two seeds of three on the
+held-out loss (round 22). At 8,000 steps it is below the whole chunks at every seed on both
+losses, by 0.014 to 0.015 (round 24). The whole chunks themselves sit level with the unshared model.
+
+Does the project now have something others could not already take from published work? A
+measurement, yes; a method, no. The method is the published one: every part of the design
+can be taken from the sources in "Prior art", and a reader who shared attention alone on
+their strength would have built this model. What those sources do not give, in what was
+read, is the comparison that says which weights to share: no table read of models trained
+from scratch sets attention-only
+sharing against whole-layer sharing with stored weights held equal, at one depth or
+several. This repository now holds that comparison at two depths, not separated at eight modules
+and in favour of attention alone at sixteen, reproducible from its run files. One source
+whose abstract names both arms with parameter-matched baselines could not be read in full,
+so "not published" is a statement about the reading; and whether a shared model ending
+below the unshared model of its compute is published for attention-only sharing was not
+searched for. And the measurement is narrow: one
+width, one dataset, three seeds, differences at 32,000 steps of about half a percent of
+the loss, and a
+budget at which a run draws about six times the length of its training text, where the
+model with fewer free weights may be ahead for fitting that text less closely. What it
+would take to widen it is in the ledger as open hypotheses: the whole-chunk cell and the
+unshared cell at the rates their sweeps did not reach, the pair at twelve modules, and the
+shared and unshared models at four times the steps. In compute the design saves nothing at
+any depth tried: it is a way to store a quarter fewer weights (on the GPU, 37 MiB of
+weights against the unshared model's 49 at sixteen modules, with training peaks within 2%
+of each other).
+
+A map that training can reorder, started from the fixed map, adds nothing to it: it moved
+at every seed and ended at the fixed map's loss (round 23, under "Fixed maps").
 
 The pair to judge sharing by holds compute equal. In the modern architecture, eight modules
 at width 256 that each own their weights store 6,444,192 weights and reach 0.9819 nats per
@@ -260,6 +288,13 @@ undo, and no cell here tests that. The unshared cell's long sweep ran 0.001 and 
 chose the lower, with 0.0005 untried at the long budget. Both doubts are in the ledger: the
 pair at 128,000 steps, which the loop prices at 61.3 GPU-hours, and the unshared cell at rate
 0.0005.
+
+Round 26 went back to the classic architecture: eight modules that all use one attention chunk,
+4,673,280 stored weights, against the plain model of six modules, which stores 5.6% more
+and computes three quarters as much. One chunk reaches 0.9999 (0.9990, 0.9998, 1.0008) and
+six modules 1.0019 (1.0043, 1.0002, 1.0011): lower at every seed, by 0.0053, 0.0004 and
+0.0003, and at two of the three by less than the seed spread, so
+`one-attention-chunk-for-every-module-beats-a-shallower-model` stays open.
 
 The fixed map is not new: sending module i to chunk i mod N is the cycle strategy of Takase
 and Kiyono (2021, "Lessons on Parameter Sharing across Layers in Transformers",
