@@ -229,6 +229,18 @@ twelve modules, and the whole-chunk cell at rate 0.004. Both cells trained insid
 card's memory, 3,691 and 3,713 MiB at their peak in training (the table under "GPU
 memory").
 
+Round 24 took the first of those: the same two cells at 8,000 steps, a quarter of the
+budget, both at the first-budget rate of 0.001. Attention-only sharing reaches 1.0069
+(1.0066, 1.0077, 1.0063) and the whole chunks 1.0214 (1.0207, 1.0225, 1.0211):
+attention-only is lower at every seed, by 0.0141, 0.0148 and 0.0148, and on the held-out
+loss by 0.0135, 0.0149 and 0.0138, so
+`sharing-attention-alone-beats-sharing-whole-modules-at-sixteen-modules-and-8000-steps` is
+supported with the two losses in agreement. On validation loss the difference is three
+times the one at 32,000 steps; the two budgets trained at different rates, 0.001 and 0.002,
+so how much of the narrowing is the longer training and how much the rate is not separated. At
+seed 0 the whole-chunk cell did better at rate 0.002 than at 0.001 at this budget (1.0193);
+the attention-only cell at its best short rate is 0.0127 below that run too.
+
 The fixed map is not new: sending module i to chunk i mod N is the cycle strategy of Takase
 and Kiyono (2021, "Lessons on Parameter Sharing across Layers in Transformers",
 arXiv:2104.06022), which stacks M layers with independent parameters and repeats them in

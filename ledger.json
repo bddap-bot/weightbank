@@ -561,12 +561,13 @@
   {
    "id": "sharing-attention-alone-beats-sharing-whole-modules-at-sixteen-modules-and-8000-steps",
    "priority": 2,
-   "status": "open",
-   "statement": "The sixteen-module result does not depend on the step count: at 8,000 steps, a quarter of the budget it was found at, sixteen modern modules sharing four attention chunks reach a lower loss than sixteen cycling through twelve whole chunks, at the same stored weights as at 32,000 steps (9,598,784 and 9,602,544). Both cells train at the first-budget rate of 0.001, as every 8,000-step cell does. Seed 0 of each exists from the long cells' short sweeps: 1.0066 against 1.0207 at rate 0.001 (the whole-chunk cell's best short rate was 0.002, where it reached 1.0193). Four runs remain; the loop prices them at 2.1 GPU-hours. Refuted or open would mean the difference at 32,000 steps appears only late in training, or is the size of the seed spread.",
+   "status": "supported",
+   "statement": "The sixteen-module result does not depend on the step count: at 8,000 steps, a quarter of the budget it was found at, sixteen modern modules sharing four attention chunks reach a lower loss than sixteen cycling through twelve whole chunks, at the same stored weights as at 32,000 steps (9,598,784 and 9,602,544). Both cells train at the first-budget rate of 0.001, as every 8,000-step cell does. Seed 0 of each exists from the long cells' short sweeps: 1.0066 against 1.0207 at rate 0.001 (the whole-chunk cell's best short rate was 0.002, where it reached 1.0193). Round 24 ran the four runs that remained. Refuted or open would mean the difference at 32,000 steps appears only late in training, or is the size of the seed spread.",
    "settle": [
     {
      "lower": {"shared": "attn", "modules": 16, "steps": 8000, "architecture": "modern"},
-     "higher": {"shared": "both", "chunks": 12, "modules": 16, "steps": 8000, "architecture": "modern"}
+     "higher": {"shared": "both", "chunks": 12, "modules": 16, "steps": 8000, "architecture": "modern"},
+     "differences": [-0.0141, -0.0148, -0.0148]
     }
    ]
   },
@@ -1183,6 +1184,31 @@
    "differences": [0.0001, 0.0001, 0.0003],
    "reading": "32000/attn-movable-c2-modern reached 0.9815 nats per byte with 4,865,184 stored weights at rate 0.001; 32000/attn-c2-modern reached 0.9814 with 4,865,184 at rate 0.001. Lower minus higher by seed: +0.0001, +0.0001, +0.0003. a-map-training-can-reorder-from-the-mod-map-beats-the-mod-map went from open to refuted.",
    "note": "In plain words: the map moved, and it made no difference worth the name. Eight modern modules sharing two attention chunks, with a map that starts as the mod map and that training can reorder, reach 0.9815 at rate 0.001 (0.9815, 0.9815, 0.9816) with 4,865,184 stored weights; the same modules with the mod map kept fixed reach 0.9814 (0.9814, 0.9814, 0.9813) with the same weights at the same rate. Movable minus fixed by seed: +0.0001, +0.0001, +0.0003. Both cells' seeds lie within 0.0001 of their means, so by the ledger's rule the hypothesis is refuted: the movable map is higher at every seed, by a mean margin of 0.0002 against seed spreads of 0.0001. In size the two are level, 0.0002 apart on average. On the held-out loss it is 0.9787, 0.9768 and 0.9785 against 0.9772, 0.9770 and 0.9793: +0.0015, -0.0002 and -0.0008, no side. What the map did was the same in kind at every seed. The mod map is 0 1 0 1 0 1 0 1. The leads of the first two modules, 2 at the start, fell to nothing in the first 3,200 to 5,000 steps and the third module's by step 8,200 to 11,000. The second module then preferred the first module's chunk outright for some thousands of steps (its lead went as low as -0.25, -0.24 and -0.44) before coming back to a tie; the three modules crossed the tie back and forth 1,075, 797 and 891 times in the three runs, the first module until about step 22,000 to 25,000 and the third to the end. The second module spent 83%, 83% and 84% of training on the first module's chunk, the first module 11%, 10% and 13% on the other chunk, and the third under 1%; every run ended on the map 0 0 0 1 0 1 0 1. The fourth module's lead fell slowly and never reached nothing (0.57, 0.18 and 0.40 at the end); the last four modules' leads grew, to between 2.9 and 7.3. So for most of training (70% to 73% of the steps) the first three modules computed with one attention chunk, and the loss ended where the mod map's ends. What it shows: the scores' signal does move a map, the same way each time, the early modules are the ones it moves, and the last four modules are held to the mod map more firmly as training goes on, while the fourth module's lead was still falling at the end. What it does not show: that the map it settled near is better or worse as a fixed map from the first step, which no cell here trains; nor what a different starting lead or a rule against crossing back would do. A module at a tie changes its whole attention chunk from one step to the next, hundreds of times, and the loss did not suffer by more than 0.0003. Against the construction's aim: it started as the mod-map model, it did move, and it did not end below the mod map. 3 runs, 3.7 GPU-hours against an estimate of 2.8; no run was lost."
+  },
+  {
+   "hypothesis": "sharing-attention-alone-beats-sharing-whole-modules-at-sixteen-modules-and-8000-steps",
+   "lower": {"shared": "attn", "modules": 16, "steps": 8000, "architecture": "modern"},
+   "higher": {"shared": "both", "chunks": 12, "modules": 16, "steps": 8000, "architecture": "modern"},
+   "budget_gpu_hours": 20.0,
+   "estimated_gpu_hours": 2.1,
+   "why": "sharing-attention-alone-beats-sharing-whole-modules-at-sixteen-modules-and-8000-steps (priority 2) is the highest-priority open hypothesis with an unfinished comparison that fits 20 GPU-hours; the cheapest is 8000/attn-l16-modern against 8000/both-c12-l16-modern, estimated at 2.1 GPU-hours.",
+   "runs": [
+    "runs/8000/attn-l16-modern-lr0.001-s1.json",
+    "runs/8000/attn-l16-modern-lr0.001-s2.json",
+    "runs/8000/both-c12-l16-modern-lr0.001-s1.json",
+    "runs/8000/both-c12-l16-modern-lr0.001-s2.json"
+   ],
+   "rows": ["8000/attn-l16-modern", "8000/both-c12-l16-modern"],
+   "gpu_hours": 2.6,
+   "statuses": {
+    "sharing-attention-alone-beats-sharing-whole-modules-at-sixteen-modules-and-8000-steps": [
+     "open",
+     "supported"
+    ]
+   },
+   "differences": [-0.0141, -0.0148, -0.0148],
+   "reading": "8000/attn-l16-modern reached 1.0069 nats per byte with 9,598,784 stored weights at rate 0.001; 8000/both-c12-l16-modern reached 1.0214 with 9,602,544 at rate 0.001. Lower minus higher by seed: -0.0141, -0.0148, -0.0148. sharing-attention-alone-beats-sharing-whole-modules-at-sixteen-modules-and-8000-steps went from open to supported.",
+   "note": "In plain words: the sixteen-module result is there at a quarter of the training budget too, and larger. At 8,000 steps and the first-budget rate of 0.001, sixteen modern modules sharing four attention chunks reach 1.0069 (1.0066, 1.0077, 1.0063) with 9,598,784 stored weights; sixteen cycling through twelve whole chunks reach 1.0214 (1.0207, 1.0225, 1.0211) with 9,602,544. Attention-only minus whole by seed: -0.0141, -0.0148, -0.0148, so the hypothesis is supported, and on the held-out loss the seeds agree: 0.9998, 0.9990 and 0.9996 against 1.0133, 1.0139 and 1.0134, -0.0135, -0.0149 and -0.0138. On validation loss the difference at 8,000 steps is three times the one at 32,000 (0.0046 on average). The two budgets trained at different rates, 0.001 here and 0.002 there, so how much of that narrowing is the longer training and how much the rate is not separated. Both cells trained at 0.001, as every 8,000-step cell does. At seed 0 the whole-chunk cell also ran 0.002 at this budget and did better there, 1.0193; against that run the attention-only cell at its own best short rate is still 0.0127 lower, one seed. 4 runs, 2.6 GPU-hours against an estimate of 2.1; no run was lost."
   }
  ],
  "cells": [
@@ -2766,6 +2792,9 @@
   {
    "cell": {"shared": "attn", "modules": 16, "steps": 8000, "architecture": "modern"},
    "stored_weights": 9598784,
+   "rate": 0.001,
+   "loss": 1.0069,
+   "seed_sd": 0.0007,
    "runs": [
     {
      "file": "runs/8000/attn-l16-modern-lr0.0005-s0.json",
@@ -2780,6 +2809,20 @@
      "seed": 0,
      "loss": 1.0066,
      "seconds": 1832
+    },
+    {
+     "file": "runs/8000/attn-l16-modern-lr0.001-s1.json",
+     "rate": 0.001,
+     "seed": 1,
+     "loss": 1.0077,
+     "seconds": 2167
+    },
+    {
+     "file": "runs/8000/attn-l16-modern-lr0.001-s2.json",
+     "rate": 0.001,
+     "seed": 2,
+     "loss": 1.0063,
+     "seconds": 2272
     },
     {
      "file": "runs/8000/attn-l16-modern-lr0.002-s0.json",
@@ -2887,6 +2930,9 @@
   {
    "cell": {"shared": "both", "chunks": 12, "modules": 16, "steps": 8000, "architecture": "modern"},
    "stored_weights": 9602544,
+   "rate": 0.001,
+   "loss": 1.0214,
+   "seed_sd": 0.0009,
    "runs": [
     {
      "file": "runs/8000/both-c12-l16-modern-lr0.0005-s0.json",
@@ -2901,6 +2947,20 @@
      "seed": 0,
      "loss": 1.0207,
      "seconds": 2700
+    },
+    {
+     "file": "runs/8000/both-c12-l16-modern-lr0.001-s1.json",
+     "rate": 0.001,
+     "seed": 1,
+     "loss": 1.0225,
+     "seconds": 2453
+    },
+    {
+     "file": "runs/8000/both-c12-l16-modern-lr0.001-s2.json",
+     "rate": 0.001,
+     "seed": 2,
+     "loss": 1.0211,
+     "seconds": 2389
     },
     {
      "file": "runs/8000/both-c12-l16-modern-lr0.002-s0.json",
