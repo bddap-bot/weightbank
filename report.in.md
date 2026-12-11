@@ -760,7 +760,7 @@ weight decay, which would wear the starting lead down with no evidence against t
 are left out of gradient clipping, so they do not change how far any other weight's
 gradient is clipped. Until the map first moves the model therefore trains exactly as the mod-map model,
 bit for bit, which a test holds it to. A map moves when a module's score for another chunk
-overtakes its own, and it can move back. A trained map is a chunk number per module, so the
+overtakes its own (an exact tie goes to the lower-numbered chunk), and it can move back. A trained map is a chunk number per module, so the
 scores are not counted as stored weights and the cell stores exactly what the mod map
 stores; it trains at the mod map's learning rate. Nothing in this prevents a map that has
 moved from ending worse than the mod map, and the signal is a slope, not a measurement of
