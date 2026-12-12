@@ -290,6 +290,12 @@ chose the lower, with 0.0005 untried at the long budget. Both doubts are in the 
 pair at 128,000 steps, which the loop prices at 61.3 GPU-hours, and the unshared cell at rate
 0.0005.
 
+Round 27 ran the second of those doubts: the unshared sixteen-module cell at seed 0 and rate
+0.0005. It ends at 0.9516 on validation loss and 0.9521 on the held-out loss, against 0.9507
+and 0.9475 at rate 0.001: no lower on either, the validation difference of 0.0009 being
+inside the cell's seed spread. At seed 0 the lower rate was no better, which is all a rate
+sweep asks, so round 25 stands as read. One run at one seed closes that doubt and shows nothing more.
+
 Round 26 went back to the classic architecture: eight modules that all use one attention chunk,
 4,673,280 stored weights, against the plain model of six modules, which stores 5.6% more
 and computes three quarters as much. One chunk reaches 0.9999 (0.9990, 0.9998, 1.0008) and

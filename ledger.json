@@ -616,14 +616,15 @@
   {
    "id": "the-unshared-sixteen-module-model-had-its-best-learning-rate",
    "priority": 1,
-   "status": "open",
-   "statement": "The unshared sixteen-module model was not run above its best rate. Its long sweep ran 0.001 and 0.002 on seed 0 (0.9507, 0.9534) and stopped, by the one rule every cell is swept by, at the lower of the two, with 0.0005 untried at the long budget. One run settles it: the unshared cell at seed 0, 32,000 steps and rate 0.0005, about 2 GPU-hours. A loss at or above 0.9507 leaves round 25 as it stands; one below 0.9442, the shared model's seed 0, would undo it at that seed; between the two, the shared model's lead is smaller than round 25 gives. The comparison below names the two rates and the one seed, so the loop can pick it; supported means the untried rate was no better at that seed, and open that it was lower: completing that rate to three seeds is then an edit of the comparison, made only where a status could change.",
+   "status": "supported",
+   "statement": "The unshared sixteen-module model was not run above its best rate. Its long sweep ran 0.001 and 0.002 on seed 0 (0.9507, 0.9534) and stopped, by the one rule every cell is swept by, at the lower of the two, with 0.0005 untried at the long budget. One run settles it: the unshared cell at seed 0, 32,000 steps and rate 0.0005, about 2 GPU-hours. A loss at or above 0.9507 leaves round 25 as it stands; one below 0.9442, the shared model's seed 0, would undo it at that seed; between the two, the shared model's lead is smaller than round 25 gives. Round 27 ran it: 0.9516 at rate 0.0005 against 0.9507 at 0.001, so round 25 stands. The comparison below names the two rates and the one seed, so the loop can pick it; supported means the untried rate was no better at that seed, and open that it was lower: completing that rate to three seeds is then an edit of the comparison, made only where a status could change.",
    "settle": [
     {
      "lower": {"modules": 16, "steps": 32000, "architecture": "modern"},
      "higher": {"modules": 16, "steps": 32000, "architecture": "modern"},
      "rates": {"lower": 0.001, "higher": 0.0005},
-     "seeds": [0]
+     "seeds": [0],
+     "differences": [-0.0009]
     }
    ]
   },
@@ -1309,6 +1310,23 @@
    "differences": [-0.0053, -0.0004, -0.0003],
    "reading": "32000/attn-c1 reached 0.9999 nats per byte with 4,673,280 stored weights at rate 0.002; 32000/plain-l6 reached 1.0019 with 4,935,936 at rate 0.002. Lower minus higher by seed: -0.0053, -0.0004, -0.0003. No status changed.",
    "note": "In plain words: in the classic architecture, one attention chunk for all eight modules is not shown to beat a plain model of six modules. Eight classic modules that all use one attention chunk and own their feed-forward weights reach 0.9999 at rate 0.002 (0.9990, 0.9998, 1.0008) with 4,673,280 stored weights; the plain six-module model, which stores 5.6% more (4,935,936) and computes three quarters as much, reaches 1.0019 (1.0043, 1.0002, 1.0011). One chunk minus six modules by seed: -0.0053, -0.0004, -0.0003. It is lower at every seed, but at two of the three by less than either cell's seed spread (0.0009 and 0.0022), so by the ledger's rule the hypothesis stays open and no status changed. The plain six-module runs carry no held-out loss, so there is none to set beside it. The one-chunk cell ran its long budget at 0.001, 0.002 and 0.004 on seed 0 (1.0275, 0.9990, 1.0024) and chose the middle one. Beside the modern architecture's one-chunk cell (0.9932 at 4,602,016 weights) the classic one is 0.0067 higher on average. 8 runs, 3.6 GPU-hours against an estimate of 4.8; no run was lost."
+  },
+  {
+   "hypothesis": "the-unshared-sixteen-module-model-had-its-best-learning-rate",
+   "lower": {"modules": 16, "steps": 32000, "architecture": "modern"},
+   "higher": {"modules": 16, "steps": 32000, "architecture": "modern"},
+   "rates": {"lower": 0.001, "higher": 0.0005},
+   "seeds": [0],
+   "budget_gpu_hours": 3.0,
+   "estimated_gpu_hours": 1.9,
+   "why": "the-unshared-sixteen-module-model-had-its-best-learning-rate (priority 1) is the highest-priority open hypothesis with an unfinished comparison that fits 3 GPU-hours; the cheapest is 32000/l16-modern at rate 0.001 against 32000/l16-modern at rate 0.0005, estimated at 1.9 GPU-hours.",
+   "runs": ["runs/32000/l16-modern-lr0.0005-s0.json"],
+   "rows": ["32000/l16-modern"],
+   "gpu_hours": 2.3,
+   "statuses": {"the-unshared-sixteen-module-model-had-its-best-learning-rate": ["open", "supported"]},
+   "differences": [-0.0009],
+   "reading": "32000/l16-modern reached 0.9507 nats per byte with 12,756,800 stored weights at rate 0.001; 32000/l16-modern reached 0.9516 with 12,756,800 at rate 0.0005. Lower minus higher by seed (seed 0 alone): -0.0009. the-unshared-sixteen-module-model-had-its-best-learning-rate went from open to supported.",
+   "note": "In plain words: at seed 0 the unshared sixteen-module model does no better at the rate below the two its sweep ran. At rate 0.0005 it ends at 0.9516 on validation loss and 0.9521 on the held-out loss, against 0.9507 and 0.9475 at rate 0.001, the rate its three seeds ran at: no lower on either, the validation difference of 0.0009 being inside the cell's seed spread of 0.0012. So round 25 stands as it was read: the model sharing four attention chunks ends below the unshared model at every seed. This is one run at one seed; it closes the doubt the way a rate sweep does and measures nothing else."
   }
  ],
  "cells": [
@@ -2384,6 +2402,13 @@
    "loss": 0.9496,
    "seed_sd": 0.0012,
    "runs": [
+    {
+     "file": "runs/32000/l16-modern-lr0.0005-s0.json",
+     "rate": 0.0005,
+     "seed": 0,
+     "loss": 0.9516,
+     "seconds": 8348
+    },
     {
      "file": "runs/32000/l16-modern-lr0.001-s0.json",
      "rate": 0.001,
