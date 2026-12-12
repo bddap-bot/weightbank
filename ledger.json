@@ -643,14 +643,15 @@
   {
    "id": "the-whole-chunk-arm-at-sixteen-modules-had-its-best-learning-rate",
    "priority": 1,
-   "status": "open",
-   "statement": "The sixteen-module comparison is not an artefact of the rate sweep. The two arms were swept by one rule and it stopped at different places: the attention-only cell ran its long budget at rates 0.001, 0.002 and 0.004 (0.9443, 0.9442, 0.9519 on seed 0), the whole-chunk cell at 0.001 and 0.002 alone (0.9521, 0.9491), because its best rate at the long budget was also its best at the short one and led by less than 0.005. So the whole-chunk arm ended at the top of the rates it ran, with 0.004 untried. One run settles it: the whole-chunk cell at seed 0, 32,000 steps and rate 0.004, about 2.4 GPU-hours. A loss at or above 0.9491 leaves the comparison as it stands; a lower one means the whole-chunk arm was run below its best rate and the pair has to be read again at that rate with three seeds. The comparison below names the two rates and the one seed, so the loop can pick it; supported means the untried rate was no better at that seed, and open that it was lower: completing that rate to three seeds is then an edit of the comparison, made only where a status could change.",
+   "status": "supported",
+   "statement": "The sixteen-module comparison is not an artefact of the rate sweep. The two arms were swept by one rule and it stopped at different places: the attention-only cell ran its long budget at rates 0.001, 0.002 and 0.004 (0.9443, 0.9442, 0.9519 on seed 0), the whole-chunk cell at 0.001 and 0.002 alone (0.9521, 0.9491), because its best rate at the long budget was also its best at the short one and led by less than 0.005. So the whole-chunk arm ended at the top of the rates it ran, with 0.004 untried. One run settles it: the whole-chunk cell at seed 0, 32,000 steps and rate 0.004, about 2.4 GPU-hours. A loss at or above 0.9491 leaves the comparison as it stands; a lower one means the whole-chunk arm was run below its best rate and the pair has to be read again at that rate with three seeds. Round 28 ran it: 0.9499 at rate 0.004 against 0.9491 at 0.002 on validation loss (0.9453 against 0.9461 held out), so the comparison stands as it was. The comparison below names the two rates and the one seed, so the loop can pick it; supported means the untried rate was no better at that seed, and open that it was lower: completing that rate to three seeds is then an edit of the comparison, made only where a status could change.",
    "settle": [
     {
      "lower": {"shared": "both", "chunks": 12, "modules": 16, "steps": 32000, "architecture": "modern"},
      "higher": {"shared": "both", "chunks": 12, "modules": 16, "steps": 32000, "architecture": "modern"},
      "rates": {"lower": 0.002, "higher": 0.004},
-     "seeds": [0]
+     "seeds": [0],
+     "differences": [-0.0008]
     }
    ]
   },
@@ -1327,6 +1328,23 @@
    "differences": [-0.0009],
    "reading": "32000/l16-modern reached 0.9507 nats per byte with 12,756,800 stored weights at rate 0.001; 32000/l16-modern reached 0.9516 with 12,756,800 at rate 0.0005. Lower minus higher by seed (seed 0 alone): -0.0009. the-unshared-sixteen-module-model-had-its-best-learning-rate went from open to supported.",
    "note": "In plain words: at seed 0 the unshared sixteen-module model does no better at the rate below the two its sweep ran. At rate 0.0005 it ends at 0.9516 on validation loss and 0.9521 on the held-out loss, against 0.9507 and 0.9475 at rate 0.001, the rate its three seeds ran at: no lower on either, the validation difference of 0.0009 being inside the cell's seed spread of 0.0012. So round 25 stands as it was read: the model sharing four attention chunks ends below the unshared model at every seed. This is one run at one seed; it closes the doubt the way a rate sweep does and measures nothing else."
+  },
+  {
+   "hypothesis": "the-whole-chunk-arm-at-sixteen-modules-had-its-best-learning-rate",
+   "lower": {"shared": "both", "chunks": 12, "modules": 16, "steps": 32000, "architecture": "modern"},
+   "higher": {"shared": "both", "chunks": 12, "modules": 16, "steps": 32000, "architecture": "modern"},
+   "rates": {"lower": 0.002, "higher": 0.004},
+   "seeds": [0],
+   "budget_gpu_hours": 3.0,
+   "estimated_gpu_hours": 2.3,
+   "why": "the-whole-chunk-arm-at-sixteen-modules-had-its-best-learning-rate (priority 1) is the highest-priority open hypothesis with an unfinished comparison that fits 3 GPU-hours; the cheapest is 32000/both-c12-l16-modern at rate 0.002 against 32000/both-c12-l16-modern at rate 0.004, estimated at 2.3 GPU-hours.",
+   "runs": ["runs/32000/both-c12-l16-modern-lr0.004-s0.json"],
+   "rows": ["32000/both-c12-l16-modern"],
+   "gpu_hours": 2.8,
+   "statuses": {"the-whole-chunk-arm-at-sixteen-modules-had-its-best-learning-rate": ["open", "supported"]},
+   "differences": [-0.0008],
+   "reading": "32000/both-c12-l16-modern reached 0.9491 nats per byte with 9,602,544 stored weights at rate 0.002; 32000/both-c12-l16-modern reached 0.9499 with 9,602,544 at rate 0.004. Lower minus higher by seed (seed 0 alone): -0.0008. the-whole-chunk-arm-at-sixteen-modules-had-its-best-learning-rate went from open to supported.",
+   "note": "In plain words: at seed 0 the whole-chunk arm does no better on validation loss at the rate above the two its sweep ran. Twelve whole chunks at rate 0.004 end at 0.9499 on validation loss against 0.9491 at rate 0.002, the rate its three seeds ran at; on the held-out loss the new run is 0.0008 lower (0.9453 against 0.9461). Both differences are inside the cell's seed spread (0.0018 on validation loss, 0.0031 held out), and at either rate the cell's seed 0 stays above the attention-only model's seed 0 (0.9442 on validation, 0.9424 held out). Rates here are chosen on validation loss at seed 0, so the arm keeps rate 0.002 and round 22 stands as it was read. The rate was not completed to three seeds: by the ledger's rule a one-seed rate doubt closes when the untried rate is no lower at that seed on validation loss, and the run did not move the cell. One seed does not say which of the two rates is the better; completing rate 0.004 stays an edit anyone can make, at about 5.6 GPU-hours for the two seeds."
   }
  ],
  "cells": [
@@ -1649,6 +1667,13 @@
      "seed": 2,
      "loss": 0.9506,
      "seconds": 8958
+    },
+    {
+     "file": "runs/32000/both-c12-l16-modern-lr0.004-s0.json",
+     "rate": 0.004,
+     "seed": 0,
+     "loss": 0.9499,
+     "seconds": 9983
     }
    ]
   },

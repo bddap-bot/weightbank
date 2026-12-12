@@ -296,6 +296,16 @@ and 0.9475 at rate 0.001: no lower on either, the validation difference of 0.000
 inside the cell's seed spread. At seed 0 the lower rate was no better, which is all a rate
 sweep asks, so round 25 stands as read. One run at one seed closes that doubt and shows nothing more.
 
+Round 28 ran the other rate doubt, the one under round 22: twelve whole chunks at seed 0 and
+rate 0.004, the rate above the two its sweep ran. On validation loss, which every rate here
+is chosen by, it ends at 0.9499 against 0.9491 at rate 0.002, so the whole-chunk arm keeps
+its rate and round 22 stands as read. On the held-out loss the same run ends 0.0008 lower
+(0.9453 against 0.9461), still above the attention-only model's seed 0 on both losses (0.9442
+and 0.9424). Both differences are inside the whole-chunk cell's seed spread (0.0018 on validation loss,
+0.0031 held out), so
+one seed does not say which of the two rates is better, only that the higher one gives the
+whole chunks no lead that would undo the comparison.
+
 Round 26 went back to the classic architecture: eight modules that all use one attention chunk,
 4,673,280 stored weights, against the plain model of six modules, which stores 5.6% more
 and computes three quarters as much. One chunk reaches 0.9999 (0.9990, 0.9998, 1.0008) and
