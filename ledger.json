@@ -631,12 +631,13 @@
   {
    "id": "sharing-attention-alone-beats-sharing-whole-modules-at-twelve-modules",
    "priority": 2,
-   "status": "open",
-   "statement": "A third depth between the two tried: twelve modern modules that share three attention chunks and own their feed-forward weights reach a lower loss than twelve cycling through nine whole chunks, the same split as at eight modules (two against six) and sixteen (four against twelve), at 7,231,984 and 7,234,804 stored weights, 0.04% apart. At eight modules the seeds disagreed and at sixteen attention-only sharing was lower at every seed; supported here would make it a trend with depth, and refuted or open would leave sixteen modules as the one size where it shows. Neither cell has runs; the loop prices the pair at 20.1 GPU-hours.",
+   "status": "supported",
+   "statement": "A third depth between the two tried: twelve modern modules that share three attention chunks and own their feed-forward weights reach a lower loss than twelve cycling through nine whole chunks, the same split as at eight modules (two against six) and sixteen (four against twelve), at 7,231,984 and 7,234,804 stored weights, 0.04% apart. At eight modules the seeds disagreed and at sixteen attention-only sharing was lower at every seed; supported here would make it a trend with depth, and refuted or open would leave sixteen modules as the one size where it shows. Round 29 ran it: lower at every seed, by 0.0033, 0.0047 and 0.0017 on validation loss and by 0.0017, 0.0031 and 0.0023 on the held-out loss; the mean margin, 0.0032, is no larger than at eight modules (0.0034), so the comparison holds at twelve without a margin that grows steadily with depth.",
    "settle": [
     {
      "lower": {"shared": "attn", "chunks": 3, "modules": 12, "steps": 32000, "architecture": "modern"},
-     "higher": {"shared": "both", "chunks": 9, "modules": 12, "steps": 32000, "architecture": "modern"}
+     "higher": {"shared": "both", "chunks": 9, "modules": 12, "steps": 32000, "architecture": "modern"},
+     "differences": [-0.0033, -0.0047, -0.0017]
     }
    ]
   },
@@ -1345,6 +1346,43 @@
    "differences": [-0.0008],
    "reading": "32000/both-c12-l16-modern reached 0.9491 nats per byte with 9,602,544 stored weights at rate 0.002; 32000/both-c12-l16-modern reached 0.9499 with 9,602,544 at rate 0.004. Lower minus higher by seed (seed 0 alone): -0.0008. the-whole-chunk-arm-at-sixteen-modules-had-its-best-learning-rate went from open to supported.",
    "note": "In plain words: at seed 0 the whole-chunk arm does no better on validation loss at the rate above the two its sweep ran. Twelve whole chunks at rate 0.004 end at 0.9499 on validation loss against 0.9491 at rate 0.002, the rate its three seeds ran at; on the held-out loss the new run is 0.0008 lower (0.9453 against 0.9461). Both differences are inside the cell's seed spread (0.0018 on validation loss, 0.0031 held out), and at either rate the cell's seed 0 stays above the attention-only model's seed 0 (0.9442 on validation, 0.9424 held out). Rates here are chosen on validation loss at seed 0, so the arm keeps rate 0.002 and round 22 stands as it was read. The rate was not completed to three seeds: by the ledger's rule a one-seed rate doubt closes when the untried rate is no lower at that seed on validation loss, and the run did not move the cell. One seed does not say which of the two rates is the better; completing rate 0.004 stays an edit anyone can make, at about 5.6 GPU-hours for the two seeds."
+  },
+  {
+   "hypothesis": "sharing-attention-alone-beats-sharing-whole-modules-at-twelve-modules",
+   "lower": {"shared": "attn", "chunks": 3, "modules": 12, "steps": 32000, "architecture": "modern"},
+   "higher": {"shared": "both", "chunks": 9, "modules": 12, "steps": 32000, "architecture": "modern"},
+   "budget_gpu_hours": 30.0,
+   "estimated_gpu_hours": 20.1,
+   "why": "sharing-attention-alone-beats-sharing-whole-modules-at-twelve-modules (priority 2) is the highest-priority open hypothesis with an unfinished comparison that fits 30 GPU-hours; the cheapest is 32000/attn-c3-l12-modern against 32000/both-c9-l12-modern, estimated at 20.1 GPU-hours.",
+   "runs": [
+    "runs/32000/attn-c3-l12-modern-lr0.001-s0.json",
+    "runs/32000/attn-c3-l12-modern-lr0.002-s0.json",
+    "runs/32000/attn-c3-l12-modern-lr0.002-s1.json",
+    "runs/32000/attn-c3-l12-modern-lr0.002-s2.json",
+    "runs/32000/both-c9-l12-modern-lr0.001-s0.json",
+    "runs/32000/both-c9-l12-modern-lr0.002-s0.json",
+    "runs/32000/both-c9-l12-modern-lr0.002-s1.json",
+    "runs/32000/both-c9-l12-modern-lr0.002-s2.json",
+    "runs/8000/attn-c3-l12-modern-lr0.0005-s0.json",
+    "runs/8000/attn-c3-l12-modern-lr0.001-s0.json",
+    "runs/8000/attn-c3-l12-modern-lr0.002-s0.json",
+    "runs/8000/both-c9-l12-modern-lr0.0005-s0.json",
+    "runs/8000/both-c9-l12-modern-lr0.001-s0.json",
+    "runs/8000/both-c9-l12-modern-lr0.002-s0.json"
+   ],
+   "rows": [
+    "32000/attn-c3-l12-modern",
+    "32000/both-c9-l12-modern",
+    "8000/attn-c3-l12-modern",
+    "8000/both-c9-l12-modern"
+   ],
+   "gpu_hours": 23.3,
+   "statuses": {
+    "sharing-attention-alone-beats-sharing-whole-modules-at-twelve-modules": ["open", "supported"]
+   },
+   "differences": [-0.0033, -0.0047, -0.0017],
+   "reading": "32000/attn-c3-l12-modern reached 0.9585 nats per byte with 7,231,984 stored weights at rate 0.002; 32000/both-c9-l12-modern reached 0.9617 with 7,234,804 at rate 0.002. Lower minus higher by seed: -0.0033, -0.0047, -0.0017. sharing-attention-alone-beats-sharing-whole-modules-at-twelve-modules went from open to supported.",
+   "note": "In plain words: at twelve modules, as at sixteen, sharing attention alone ends below cycling whole layers at equal stored weights and equal compute. Twelve modern modules sharing three attention chunks reach 0.9585 at rate 0.002 (0.9588, 0.9573, 0.9594) with 7,231,984 stored weights; twelve cycling through nine whole chunks reach 0.9617 at rate 0.002 (0.9621, 0.9620, 0.9611) with 7,234,804. Attention-only minus whole by seed: -0.0033, -0.0047, -0.0017 on validation loss and -0.0017, -0.0031, -0.0023 on the held-out loss (0.9549, 0.9543, 0.9540 against 0.9566, 0.9574, 0.9563), lower at every seed on both. The mean margin, 0.0032, is about the size of the one at eight modules (0.0034, where one seed of three disagreed) and smaller than at sixteen (0.0046), so the comparison holds at twelve and at sixteen modules, and at two seeds of three at eight, without a margin that grows steadily with depth. Both cells' sweeps ran rates 0.001 and 0.002 on seed 0 and chose 0.002, the higher, so 0.004 is untried for either; at sixteen modules that rate was worse for the attention-only cell and no better on validation loss for the whole chunks. Training took 2,925,831,168 bytes of GPU memory for the attention-only cell and 2,941,169,152 for the whole-chunk cell, inside the 8 GB card. No unshared twelve-module model has runs."
   }
  ],
  "cells": [
@@ -1447,6 +1485,43 @@
      "seed": 0,
      "loss": 0.9833,
      "seconds": 3350
+    }
+   ]
+  },
+  {
+   "cell": {"shared": "attn", "chunks": 3, "modules": 12, "steps": 32000, "architecture": "modern"},
+   "stored_weights": 7231984,
+   "rate": 0.002,
+   "loss": 0.9585,
+   "seed_sd": 0.0011,
+   "runs": [
+    {
+     "file": "runs/32000/attn-c3-l12-modern-lr0.001-s0.json",
+     "rate": 0.001,
+     "seed": 0,
+     "loss": 0.9595,
+     "seconds": 7885
+    },
+    {
+     "file": "runs/32000/attn-c3-l12-modern-lr0.002-s0.json",
+     "rate": 0.002,
+     "seed": 0,
+     "loss": 0.9588,
+     "seconds": 6326
+    },
+    {
+     "file": "runs/32000/attn-c3-l12-modern-lr0.002-s1.json",
+     "rate": 0.002,
+     "seed": 1,
+     "loss": 0.9573,
+     "seconds": 8493
+    },
+    {
+     "file": "runs/32000/attn-c3-l12-modern-lr0.002-s2.json",
+     "rate": 0.002,
+     "seed": 2,
+     "loss": 0.9594,
+     "seconds": 10924
     }
    ]
   },
@@ -1744,6 +1819,43 @@
     {"file": "runs/32000/both-c8-lr0.002-s0.json", "rate": 0.002, "seed": 0, "loss": 0.9845, "seconds": 2059},
     {"file": "runs/32000/both-c8-lr0.002-s1.json", "rate": 0.002, "seed": 1, "loss": 0.9847, "seconds": 2103},
     {"file": "runs/32000/both-c8-lr0.002-s2.json", "rate": 0.002, "seed": 2, "loss": 0.9832, "seconds": 2487}
+   ]
+  },
+  {
+   "cell": {"shared": "both", "chunks": 9, "modules": 12, "steps": 32000, "architecture": "modern"},
+   "stored_weights": 7234804,
+   "rate": 0.002,
+   "loss": 0.9617,
+   "seed_sd": 0.0006,
+   "runs": [
+    {
+     "file": "runs/32000/both-c9-l12-modern-lr0.001-s0.json",
+     "rate": 0.001,
+     "seed": 0,
+     "loss": 0.9655,
+     "seconds": 11864
+    },
+    {
+     "file": "runs/32000/both-c9-l12-modern-lr0.002-s0.json",
+     "rate": 0.002,
+     "seed": 0,
+     "loss": 0.9621,
+     "seconds": 6765
+    },
+    {
+     "file": "runs/32000/both-c9-l12-modern-lr0.002-s1.json",
+     "rate": 0.002,
+     "seed": 1,
+     "loss": 0.962,
+     "seconds": 7716
+    },
+    {
+     "file": "runs/32000/both-c9-l12-modern-lr0.002-s2.json",
+     "rate": 0.002,
+     "seed": 2,
+     "loss": 0.9611,
+     "seconds": 13490
+    }
    ]
   },
   {
@@ -3000,6 +3112,33 @@
    ]
   },
   {
+   "cell": {"shared": "attn", "chunks": 3, "modules": 12, "steps": 8000, "architecture": "modern"},
+   "stored_weights": 7231984,
+   "runs": [
+    {
+     "file": "runs/8000/attn-c3-l12-modern-lr0.0005-s0.json",
+     "rate": 0.0005,
+     "seed": 0,
+     "loss": 1.0356,
+     "seconds": 1482
+    },
+    {
+     "file": "runs/8000/attn-c3-l12-modern-lr0.001-s0.json",
+     "rate": 0.001,
+     "seed": 0,
+     "loss": 1.0239,
+     "seconds": 1674
+    },
+    {
+     "file": "runs/8000/attn-c3-l12-modern-lr0.002-s0.json",
+     "rate": 0.002,
+     "seed": 0,
+     "loss": 1.0223,
+     "seconds": 1674
+    }
+   ]
+  },
+  {
    "cell": {"shared": "attn", "modules": 16, "steps": 8000, "architecture": "modern"},
    "stored_weights": 9598784,
    "rate": 0.001,
@@ -3232,6 +3371,33 @@
     {"file": "runs/8000/both-c8-lr0.001-s0.json", "rate": 0.001, "seed": 0, "loss": 1.0788, "seconds": 533},
     {"file": "runs/8000/both-c8-lr0.001-s1.json", "rate": 0.001, "seed": 1, "loss": 1.0743, "seconds": 550},
     {"file": "runs/8000/both-c8-lr0.001-s2.json", "rate": 0.001, "seed": 2, "loss": 1.0773, "seconds": 489}
+   ]
+  },
+  {
+   "cell": {"shared": "both", "chunks": 9, "modules": 12, "steps": 8000, "architecture": "modern"},
+   "stored_weights": 7234804,
+   "runs": [
+    {
+     "file": "runs/8000/both-c9-l12-modern-lr0.0005-s0.json",
+     "rate": 0.0005,
+     "seed": 0,
+     "loss": 1.0564,
+     "seconds": 2040
+    },
+    {
+     "file": "runs/8000/both-c9-l12-modern-lr0.001-s0.json",
+     "rate": 0.001,
+     "seed": 0,
+     "loss": 1.0404,
+     "seconds": 1721
+    },
+    {
+     "file": "runs/8000/both-c9-l12-modern-lr0.002-s0.json",
+     "rate": 0.002,
+     "seed": 0,
+     "loss": 1.0307,
+     "seconds": 1954
+    }
    ]
   },
   {

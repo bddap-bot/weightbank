@@ -40,9 +40,11 @@ open hypothesis in the ledger (`picking-too-few-steps`).
 |---|---|---|---|---|---|---|
 | `attn-c1-modern` | attention shared, fixed map, 1 chunk, modern architecture | 1.0640 | 0.9922 | -0.0718 | -0.0026 | -0.0003 |
 | `attn-c2-modern` | attention shared, fixed map, 2 chunks, modern architecture | 1.0447 | 0.9814 | -0.0633 | -0.0022 | +0.0000 |
+| `attn-c3-l12-modern` | attention shared, fixed map, 3 chunks, 12 modules, modern architecture | 1.0223 | 0.9588 | -0.0635 | -0.0035 | -0.0006 |
 | `attn-l16-modern` | attention shared, fixed map, 4 chunks, 16 modules, modern architecture | 1.0066 | 0.9442 | -0.0624 | -0.0032 | +0.0005 |
 | `both-c12-l16-modern` | attention and feed-forward shared, fixed map, 12 chunks, 16 modules, modern architecture | 1.0193 | 0.9491 | -0.0702 | -0.0033 | -0.0005 |
 | `both-c6-modern` | attention and feed-forward shared, fixed map, 6 chunks, modern architecture | 1.0549 | 0.9859 | -0.0690 | -0.0028 | -0.0002 |
+| `both-c9-l12-modern` | attention and feed-forward shared, fixed map, 9 chunks, 12 modules, modern architecture | 1.0307 | 0.9621 | -0.0686 | -0.0030 | +0.0002 |
 | `both-modern` | attention and feed-forward shared, fixed map, 4 chunks, modern architecture | 1.0626 | 0.9989 | -0.0637 | -0.0032 | +0.0001 |
 | `l16-modern` | nothing shared, 16 modules, modern architecture | 1.0199 | 0.9507 | -0.0692 | -0.0018 | +0.0000 |
 | `modern` | nothing shared, modern architecture | 1.0575 | 0.9835 | -0.0740 | -0.0020 | +0.0001 |
@@ -320,6 +322,21 @@ and 0.9424). Both differences are inside the whole-chunk cell's seed spread (0.0
 0.0031 held out), so
 one seed does not say which of the two rates is better, only that the higher one gives the
 whole chunks no lead that would undo the comparison.
+
+Round 29 ran the pair at a third depth, twelve modules: three attention chunks (7,231,984
+stored weights) against nine whole chunks (7,234,804, 0.04% more), the same split as at
+eight and sixteen modules, both at rate 0.002, the higher of the two rates each sweep ran
+(0.004 is untried for either cell). Attention alone reaches 0.9585
+(0.9588, 0.9573, 0.9594) and the whole chunks 0.9617 (0.9621, 0.9620, 0.9611): lower at
+every seed, by 0.0033, 0.0047 and 0.0017 on validation loss and by 0.0017, 0.0031 and
+0.0023 on the held-out loss, a mean margin of 0.0032 against seed spreads of 0.0011 and
+0.0006, so the hypothesis is supported, and here the two losses agree at every seed. So
+on validation loss sharing attention alone ends below cycling whole layers at twelve and at
+sixteen modules, and at eight at two seeds of three; on the held-out loss, at every seed at
+twelve and at two seeds of three at eight and at sixteen. The margin does not grow steadily with depth: on
+average 0.0034 at eight modules, 0.0032 at twelve and 0.0046 at sixteen. No unshared
+twelve-module model has runs, so whether either shared model matches the unshared one at
+this depth is not measured.
 
 Round 26 went back to the classic architecture: eight modules that all use one attention chunk,
 4,673,280 stored weights, against the plain model of six modules, which stores 5.6% more
@@ -716,7 +733,7 @@ hand in the ledger; statuses are computed.
 | 2 | sharing-attention-alone-beats-sharing-whole-modules-at-sixteen-modules-and-8000-steps | The sixteen-module result does not depend on the step count: at 8,000 steps, a quarter of the budget it was found at, sixteen modern modules sharing four attention chunks reach a lower loss than sixteen cycling through twelve whole chunks, at the same stored weights as at 32,000 steps (9,598,784 and 9,602,544). Both cells train at the first-budget rate of 0.001, as every 8,000-step cell does. Seed 0 of each exists from the long cells' short sweeps: 1.0066 against 1.0207 at rate 0.001 (the whole-chunk cell's best short rate was 0.002, where it reached 1.0193). Round 24 ran the four runs that remained. Refuted or open would mean the difference at 32,000 steps appears only late in training, or is the size of the seed spread. | `8000/attn-l16-modern` below `8000/both-c12-l16-modern`: -0.0141, -0.0148, -0.0148 | **supported** |
 | 2 | sharing-attention-alone-costs-loss-at-equal-compute-at-sixteen-modules | What the dropped weights cost at depth: the unshared modern model of sixteen modules at width 256, which stores 12,756,800 weights and computes what the shared models compute, reaches a lower loss than sixteen modules sharing four attention chunks, which store 9,598,784, 24.8% fewer. At eight modules three seeds did not separate two attention chunks from the unshared model. Supported would put a price on the quarter of the weights attention-only sharing drops at sixteen modules; open, that none is shown, as at eight; refuted, that the shared model is the better one outright. Round 25 ran the unshared cell: it ended above the shared model at every seed, by 0.0065, 0.0028 and 0.0065, so this is refuted and the shared model is the better one at this depth and budget. | `32000/l16-modern` below `32000/attn-l16-modern`: +0.0065, +0.0028, +0.0065 | **refuted** |
 | 2 | cycling-whole-layers-costs-loss-at-equal-compute-at-sixteen-modules | The published form of sharing against the unshared model at depth: the unshared modern model of sixteen modules (12,756,800 stored weights) reaches a lower loss than sixteen modules cycling through twelve whole chunks (9,602,544, 24.7% fewer), which compute the same. Both cells have their runs, so the status is computed from them. Supported would put a price on the quarter of the weights whole-layer cycling drops; open, that none is shown; refuted, that cycling whole layers is better outright, as sharing attention alone is at this depth. | `32000/l16-modern` below `32000/both-c12-l16-modern`: +0.0016, +0.0012, -0.0009 | **open** |
-| 2 | sharing-attention-alone-beats-sharing-whole-modules-at-twelve-modules | A third depth between the two tried: twelve modern modules that share three attention chunks and own their feed-forward weights reach a lower loss than twelve cycling through nine whole chunks, the same split as at eight modules (two against six) and sixteen (four against twelve), at 7,231,984 and 7,234,804 stored weights, 0.04% apart. At eight modules the seeds disagreed and at sixteen attention-only sharing was lower at every seed; supported here would make it a trend with depth, and refuted or open would leave sixteen modules as the one size where it shows. Neither cell has runs; the loop prices the pair at 20.1 GPU-hours. | `32000/attn-c3-l12-modern` below `32000/both-c9-l12-modern`: not run | **open** |
+| 2 | sharing-attention-alone-beats-sharing-whole-modules-at-twelve-modules | A third depth between the two tried: twelve modern modules that share three attention chunks and own their feed-forward weights reach a lower loss than twelve cycling through nine whole chunks, the same split as at eight modules (two against six) and sixteen (four against twelve), at 7,231,984 and 7,234,804 stored weights, 0.04% apart. At eight modules the seeds disagreed and at sixteen attention-only sharing was lower at every seed; supported here would make it a trend with depth, and refuted or open would leave sixteen modules as the one size where it shows. Round 29 ran it: lower at every seed, by 0.0033, 0.0047 and 0.0017 on validation loss and by 0.0017, 0.0031 and 0.0023 on the held-out loss; the mean margin, 0.0032, is no larger than at eight modules (0.0034), so the comparison holds at twelve without a margin that grows steadily with depth. | `32000/attn-c3-l12-modern` below `32000/both-c9-l12-modern`: -0.0033, -0.0047, -0.0017 | **supported** |
 | 3 | picking-lock-in | A per-input pick loses to the fixed map because routers lock in early, near-random picks: with each module frozen to its router's most common pick after a quarter of training, the model still loses to the fixed map of module i to chunk i mod N. | `32000/both` below `32000/both-frozen-picks`: -0.0472, -0.0627, -0.0547 | **supported** |
 | 3 | picking-chase | A per-input pick loses because chunks and router chase each other: holding the router's weights still after a quarter of training beats letting it learn throughout. | `32000/both-stopped-router` below `32000/both-routed`: +0.0004, +0.0030, +0.0011 | **open** |
 | 3 | picking-worse-function | A per-input pick loses because mixing chunks token by token is a worse function than one chunk per module, even under a router that no longer moves: frozen picks beat a stopped router. | `32000/both-frozen-picks` below `32000/both-stopped-router`: +0.0274, +0.0397, +0.0369 | **refuted** |
@@ -1046,6 +1063,16 @@ the-whole-chunk-arm-at-sixteen-modules-had-its-best-learning-rate (priority 1) i
 
 In plain words: at seed 0 the whole-chunk arm does no better on validation loss at the rate above the two its sweep ran. Twelve whole chunks at rate 0.004 end at 0.9499 on validation loss against 0.9491 at rate 0.002, the rate its three seeds ran at; on the held-out loss the new run is 0.0008 lower (0.9453 against 0.9461). Both differences are inside the cell's seed spread (0.0018 on validation loss, 0.0031 held out), and at either rate the cell's seed 0 stays above the attention-only model's seed 0 (0.9442 on validation, 0.9424 held out). Rates here are chosen on validation loss at seed 0, so the arm keeps rate 0.002 and round 22 stands as it was read. The rate was not completed to three seeds: by the ledger's rule a one-seed rate doubt closes when the untried rate is no lower at that seed on validation loss, and the run did not move the cell. One seed does not say which of the two rates is the better; completing rate 0.004 stays an edit anyone can make, at about 5.6 GPU-hours for the two seeds.
 
+### Round 29: sharing-attention-alone-beats-sharing-whole-modules-at-twelve-modules
+
+sharing-attention-alone-beats-sharing-whole-modules-at-twelve-modules (priority 2) is the highest-priority open hypothesis with an unfinished comparison that fits 30 GPU-hours; the cheapest is 32000/attn-c3-l12-modern against 32000/both-c9-l12-modern, estimated at 20.1 GPU-hours.
+
+32000/attn-c3-l12-modern reached 0.9585 nats per byte with 7,231,984 stored weights at rate 0.002; 32000/both-c9-l12-modern reached 0.9617 with 7,234,804 at rate 0.002. Lower minus higher by seed: -0.0033, -0.0047, -0.0017. sharing-attention-alone-beats-sharing-whole-modules-at-twelve-modules went from open to supported.
+
+14 runs, 23.3 GPU-hours of training against an estimate of 20.1; ledger rows written: `32000/attn-c3-l12-modern`, `32000/both-c9-l12-modern`, `8000/attn-c3-l12-modern`, `8000/both-c9-l12-modern`.
+
+In plain words: at twelve modules, as at sixteen, sharing attention alone ends below cycling whole layers at equal stored weights and equal compute. Twelve modern modules sharing three attention chunks reach 0.9585 at rate 0.002 (0.9588, 0.9573, 0.9594) with 7,231,984 stored weights; twelve cycling through nine whole chunks reach 0.9617 at rate 0.002 (0.9621, 0.9620, 0.9611) with 7,234,804. Attention-only minus whole by seed: -0.0033, -0.0047, -0.0017 on validation loss and -0.0017, -0.0031, -0.0023 on the held-out loss (0.9549, 0.9543, 0.9540 against 0.9566, 0.9574, 0.9563), lower at every seed on both. The mean margin, 0.0032, is about the size of the one at eight modules (0.0034, where one seed of three disagreed) and smaller than at sixteen (0.0046), so the comparison holds at twelve and at sixteen modules, and at two seeds of three at eight, without a margin that grows steadily with depth. Both cells' sweeps ran rates 0.001 and 0.002 on seed 0 and chose 0.002, the higher, so 0.004 is untried for either; at sixteen modules that rate was worse for the attention-only cell and no better on validation loss for the whole chunks. Training took 2,925,831,168 bytes of GPU memory for the attention-only cell and 2,941,169,152 for the whole-chunk cell, inside the 8 GB card. No unshared twelve-module model has runs.
+
 ### The modern cells beside the classic architecture
 
 Each cell of the modern architecture that has three seeds at the long budget, beside the
@@ -1060,10 +1087,12 @@ learning rate.
 |---|---|---|---|---|---|---|---|
 | `32000/attn-c1-modern` | 4,602,016 | 0.9932 | `32000/attn-c1` | 4,673,280 | 0.9999 | -0.0068, -0.0075, -0.0057 | -0.0067 |
 | `32000/attn-c2-modern` | 4,865,184 | 0.9814 | `32000/attn-c2` | 4,936,448 | 0.9913 | -0.0083, -0.0105, -0.0110 | -0.0099 |
+| `32000/attn-c3-l12-modern` | 7,231,984 | 0.9585 | none with runs |  |  |  |  |
 | `32000/attn-l16-modern` | 9,598,784 | 0.9443 | none with runs |  |  |  |  |
 | `32000/attn-movable-c2-modern` | 4,865,184 | 0.9815 | none with runs |  |  |  |  |
 | `32000/both-c12-l16-modern` | 9,602,544 | 0.9489 | none with runs |  |  |  |  |
 | `32000/both-c6-modern` | 4,867,064 | 0.9847 | none with runs |  |  |  |  |
+| `32000/both-c9-l12-modern` | 7,234,804 | 0.9617 | none with runs |  |  |  |  |
 | `32000/both-drawn-d1-modern` | 3,289,936 | 1.0208 | none with runs |  |  |  |  |
 | `32000/both-drawn-d2-modern` | 3,289,936 | 1.0125 | none with runs |  |  |  |  |
 | `32000/both-drawn-d3-modern` | 3,289,936 | 1.0030 | none with runs |  |  |  |  |
@@ -1102,9 +1131,11 @@ of text a training run also keeps on the GPU.
 |---|---|---|---|---|---|---|
 | `attn-c1-modern` | attention shared, fixed map, 1 chunk, modern architecture | 4,602,016 | 18 | 28 | 503 | 1,893 |
 | `attn-c2-modern` | attention shared, fixed map, 2 chunks, modern architecture | 4,865,184 | 19 | 29 | 507 | 1,897 |
+| `attn-c3-l12-modern` | attention shared, fixed map, 3 chunks, 12 modules, modern architecture | 7,231,984 | 28 | 43 | 528 | 2,790 |
 | `attn-l16-modern` | attention shared, fixed map, 4 chunks, 16 modules, modern architecture | 9,598,784 | 37 | 56 | 552 | 3,691 |
 | `both-c12-l16-modern` | attention and feed-forward shared, fixed map, 12 chunks, 16 modules, modern architecture | 9,602,544 | 37 | 57 | 646 | 3,713 |
 | `both-c6-modern` | attention and feed-forward shared, fixed map, 6 chunks, modern architecture | 4,867,064 | 19 | 30 | 534 | 1,903 |
+| `both-c9-l12-modern` | attention and feed-forward shared, fixed map, 9 chunks, 12 modules, modern architecture | 7,234,804 | 28 | 43 | 584 | 2,805 |
 | `both-modern` | attention and feed-forward shared, fixed map, 4 chunks, modern architecture | 3,289,936 | 13 | 20 | 508 | 1,879 |
 | `l16-modern` | nothing shared, 16 modules, modern architecture | 12,756,800 | 49 | 74 | 543 | 3,739 |
 | `modern` | nothing shared, modern architecture | 6,444,192 | 25 | 38 | 507 | 1,916 |
@@ -1245,6 +1276,7 @@ where three seeds share a rate.
 | `32000/attn-c1-modern` | attn | fixed | 0 | 1 | 0 | 8 | 256 | 32000 | modern | scratch | 4,602,016 | 0.002 | 0.9932 | 0.0016 | 4 |
 | `32000/attn-c2` | attn | fixed | 0 | 2 | 0 | 8 | 256 | 32000 | classic | scratch | 4,936,448 | 0.002 | 0.9913 | 0.0014 | 5 |
 | `32000/attn-c2-modern` | attn | fixed | 0 | 2 | 0 | 8 | 256 | 32000 | modern | scratch | 4,865,184 | 0.001 | 0.9814 | 0.0001 | 4 |
+| `32000/attn-c3-l12-modern` | attn | fixed | 0 | 3 | 0 | 12 | 256 | 32000 | modern | scratch | 7,231,984 | 0.002 | 0.9585 | 0.0011 | 4 |
 | `32000/attn-l16-modern` | attn | fixed | 0 | 4 | 0 | 16 | 256 | 32000 | modern | scratch | 9,598,784 | 0.002 | 0.9443 | 0.0012 | 5 |
 | `32000/attn` | attn | fixed | 0 | 4 | 0 | 8 | 256 | 32000 | classic | scratch | 5,462,784 | 0.002 | 0.9877 | 0.0003 | 5 |
 | `32000/attn-movable-c2-modern` | attn | movable | 0 | 2 | 0 | 8 | 256 | 32000 | modern | scratch | 4,865,184 | 0.001 | 0.9815 | 0.0001 | 3 |
@@ -1255,6 +1287,7 @@ where three seeds share a rate.
 | `32000/both-c2` | both | fixed | 0 | 2 | 0 | 8 | 256 | 32000 | classic | scratch | 1,783,040 | 0.001 | 1.0583 | 0.0039 | 5 |
 | `32000/both-c6-modern` | both | fixed | 0 | 6 | 0 | 8 | 256 | 32000 | modern | scratch | 4,867,064 | 0.002 | 0.9847 | 0.0032 | 4 |
 | `32000/both-c8` | both | fixed | 0 | 8 | 0 | 8 | 256 | 32000 | classic | scratch | 6,515,456 | 0.002 | 0.9841 | 0.0008 | 3 |
+| `32000/both-c9-l12-modern` | both | fixed | 0 | 9 | 0 | 12 | 256 | 32000 | modern | scratch | 7,234,804 | 0.002 | 0.9617 | 0.0006 | 4 |
 | `32000/both-drawn-d1-modern` | both | drawn | 1 | 4 | 0 | 8 | 256 | 32000 | modern | scratch | 3,289,936 | 0.002 | 1.0208 | 0.0010 | 3 |
 | `32000/both-drawn-d2-modern` | both | drawn | 2 | 4 | 0 | 8 | 256 | 32000 | modern | scratch | 3,289,936 | 0.002 | 1.0125 | 0.0018 | 3 |
 | `32000/both-drawn-d3-modern` | both | drawn | 3 | 4 | 0 | 8 | 256 | 32000 | modern | scratch | 3,289,936 | 0.002 | 1.0030 | 0.0014 | 3 |
@@ -1293,6 +1326,7 @@ where three seeds share a rate.
 | `8000/attn-c1-modern` | attn | fixed | 0 | 1 | 0 | 8 | 256 | 8000 | modern | scratch | 4,602,016 |  |  |  | 3 |
 | `8000/attn-c2` | attn | fixed | 0 | 2 | 0 | 8 | 256 | 8000 | classic | scratch | 4,936,448 |  |  |  | 3 |
 | `8000/attn-c2-modern` | attn | fixed | 0 | 2 | 0 | 8 | 256 | 8000 | modern | scratch | 4,865,184 |  |  |  | 3 |
+| `8000/attn-c3-l12-modern` | attn | fixed | 0 | 3 | 0 | 12 | 256 | 8000 | modern | scratch | 7,231,984 |  |  |  | 3 |
 | `8000/attn-l16-modern` | attn | fixed | 0 | 4 | 0 | 16 | 256 | 8000 | modern | scratch | 9,598,784 | 0.001 | 1.0069 | 0.0007 | 5 |
 | `8000/attn` | attn | fixed | 0 | 4 | 0 | 8 | 256 | 8000 | classic | scratch | 5,462,784 |  |  |  | 3 |
 | `8000/attn-routed` | attn | routed | 0 | 4 | 0 | 8 | 256 | 8000 | classic | scratch | 5,480,004 | 0.001 | 1.1146 | 0.0024 | 5 |
@@ -1302,6 +1336,7 @@ where three seeds share a rate.
 | `8000/both-c2` | both | fixed | 0 | 2 | 0 | 8 | 256 | 8000 | classic | scratch | 1,783,040 | 0.001 | 1.1384 | 0.0073 | 5 |
 | `8000/both-c6-modern` | both | fixed | 0 | 6 | 0 | 8 | 256 | 8000 | modern | scratch | 4,867,064 |  |  |  | 3 |
 | `8000/both-c8` | both | fixed | 0 | 8 | 0 | 8 | 256 | 8000 | classic | scratch | 6,515,456 | 0.001 | 1.0768 | 0.0023 | 3 |
+| `8000/both-c9-l12-modern` | both | fixed | 0 | 9 | 0 | 12 | 256 | 8000 | modern | scratch | 7,234,804 |  |  |  | 3 |
 | `8000/both-fitted` | both | fixed | 0 | 4 | 0 | 8 | 256 | 8000 | classic | fitted | 3,360,512 |  |  |  | 3 |
 | `8000/both-freed` | both | freed | 0 | 4 | 0 | 8 | 256 | 8000 | classic | scratch | 3,394,952 |  |  |  | 3 |
 | `8000/both-frozen-picks` | both | frozen | 0 | 4 | 0 | 8 | 256 | 8000 | classic | scratch | 3,394,952 |  |  |  | 3 |
@@ -2042,6 +2077,10 @@ Both experiments and the learning-rate sweep, from the run files.
 | attn-c2-modern | 1 | 32,000 | 0.001 | 4,865,184 | 0.9814 | 0.9770 | 3452 |
 | attn-c2-modern | 2 | 32,000 | 0.001 | 4,865,184 | 0.9813 | 0.9793 | 3656 |
 | attn-c2-modern | 0 | 32,000 | 0.002 | 4,865,184 | 0.9833 | 0.9796 | 3350 |
+| attn-c3-l12-modern | 0 | 32,000 | 0.001 | 7,231,984 | 0.9595 | 0.9568 | 7885 |
+| attn-c3-l12-modern | 0 | 32,000 | 0.002 | 7,231,984 | 0.9588 | 0.9549 | 6326 |
+| attn-c3-l12-modern | 1 | 32,000 | 0.002 | 7,231,984 | 0.9573 | 0.9543 | 8493 |
+| attn-c3-l12-modern | 2 | 32,000 | 0.002 | 7,231,984 | 0.9594 | 0.9540 | 10924 |
 | attn-l16-modern | 0 | 32,000 | 0.001 | 9,598,784 | 0.9443 | 0.9428 | 7031 |
 | attn-l16-modern | 0 | 32,000 | 0.002 | 9,598,784 | 0.9442 | 0.9424 | 7027 |
 | attn-l16-modern | 1 | 32,000 | 0.002 | 9,598,784 | 0.9455 | 0.9441 | 8348 |
@@ -2086,6 +2125,10 @@ Both experiments and the learning-rate sweep, from the run files.
 | both-c8 | 0 | 32,000 | 0.002 | 6,515,456 | 0.9845 |  | 2059 |
 | both-c8 | 1 | 32,000 | 0.002 | 6,515,456 | 0.9847 |  | 2103 |
 | both-c8 | 2 | 32,000 | 0.002 | 6,515,456 | 0.9832 |  | 2487 |
+| both-c9-l12-modern | 0 | 32,000 | 0.001 | 7,234,804 | 0.9655 | 0.9642 | 11864 |
+| both-c9-l12-modern | 0 | 32,000 | 0.002 | 7,234,804 | 0.9621 | 0.9566 | 6765 |
+| both-c9-l12-modern | 1 | 32,000 | 0.002 | 7,234,804 | 0.9620 | 0.9574 | 7716 |
+| both-c9-l12-modern | 2 | 32,000 | 0.002 | 7,234,804 | 0.9611 | 0.9563 | 13490 |
 | both-drawn-d1-modern | 0 | 32,000 | 0.002 | 3,289,936 | 1.0199 |  | 3390 |
 | both-drawn-d1-modern | 1 | 32,000 | 0.002 | 3,289,936 | 1.0219 |  | 3373 |
 | both-drawn-d1-modern | 2 | 32,000 | 0.002 | 3,289,936 | 1.0206 |  | 3464 |
@@ -2250,6 +2293,9 @@ Both experiments and the learning-rate sweep, from the run files.
 | attn-c2-modern | 0 | 8,000 | 0.0005 | 4,865,184 | 1.0595 | 1.0521 | 1364 |
 | attn-c2-modern | 0 | 8,000 | 0.001 | 4,865,184 | 1.0447 | 1.0380 | 884 |
 | attn-c2-modern | 0 | 8,000 | 0.002 | 4,865,184 | 1.0449 | 1.0357 | 833 |
+| attn-c3-l12-modern | 0 | 8,000 | 0.0005 | 7,231,984 | 1.0356 | 1.0278 | 1482 |
+| attn-c3-l12-modern | 0 | 8,000 | 0.001 | 7,231,984 | 1.0239 | 1.0162 | 1674 |
+| attn-c3-l12-modern | 0 | 8,000 | 0.002 | 7,231,984 | 1.0223 | 1.0128 | 1674 |
 | attn-l16-modern | 0 | 8,000 | 0.0005 | 9,598,784 | 1.0199 | 1.0144 | 2116 |
 | attn-l16-modern | 0 | 8,000 | 0.001 | 9,598,784 | 1.0066 | 0.9998 | 1832 |
 | attn-l16-modern | 1 | 8,000 | 0.001 | 9,598,784 | 1.0077 | 0.9990 | 2167 |
@@ -2287,6 +2333,9 @@ Both experiments and the learning-rate sweep, from the run files.
 | both-c8 | 0 | 8,000 | 0.001 | 6,515,456 | 1.0788 |  | 533 |
 | both-c8 | 1 | 8,000 | 0.001 | 6,515,456 | 1.0743 |  | 550 |
 | both-c8 | 2 | 8,000 | 0.001 | 6,515,456 | 1.0773 |  | 489 |
+| both-c9-l12-modern | 0 | 8,000 | 0.0005 | 7,234,804 | 1.0564 | 1.0499 | 2040 |
+| both-c9-l12-modern | 0 | 8,000 | 0.001 | 7,234,804 | 1.0404 | 1.0328 | 1721 |
+| both-c9-l12-modern | 0 | 8,000 | 0.002 | 7,234,804 | 1.0307 | 1.0205 | 1954 |
 | both-fitted | 0 | 8,000 | 0.0005 | 3,360,512 | 1.1573 | 1.1407 | 441 |
 | both-fitted | 0 | 8,000 | 0.001 | 3,360,512 | 1.1227 | 1.1067 | 725 |
 | both-fitted | 0 | 8,000 | 0.002 | 3,360,512 | 1.1004 | 1.0849 | 662 |

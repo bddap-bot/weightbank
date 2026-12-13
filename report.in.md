@@ -306,6 +306,21 @@ and 0.9424). Both differences are inside the whole-chunk cell's seed spread (0.0
 one seed does not say which of the two rates is better, only that the higher one gives the
 whole chunks no lead that would undo the comparison.
 
+Round 29 ran the pair at a third depth, twelve modules: three attention chunks (7,231,984
+stored weights) against nine whole chunks (7,234,804, 0.04% more), the same split as at
+eight and sixteen modules, both at rate 0.002, the higher of the two rates each sweep ran
+(0.004 is untried for either cell). Attention alone reaches 0.9585
+(0.9588, 0.9573, 0.9594) and the whole chunks 0.9617 (0.9621, 0.9620, 0.9611): lower at
+every seed, by 0.0033, 0.0047 and 0.0017 on validation loss and by 0.0017, 0.0031 and
+0.0023 on the held-out loss, a mean margin of 0.0032 against seed spreads of 0.0011 and
+0.0006, so the hypothesis is supported, and here the two losses agree at every seed. So
+on validation loss sharing attention alone ends below cycling whole layers at twelve and at
+sixteen modules, and at eight at two seeds of three; on the held-out loss, at every seed at
+twelve and at two seeds of three at eight and at sixteen. The margin does not grow steadily with depth: on
+average 0.0034 at eight modules, 0.0032 at twelve and 0.0046 at sixteen. No unshared
+twelve-module model has runs, so whether either shared model matches the unshared one at
+this depth is not measured.
+
 Round 26 went back to the classic architecture: eight modules that all use one attention chunk,
 4,673,280 stored weights, against the plain model of six modules, which stores 5.6% more
 and computes three quarters as much. One chunk reaches 0.9999 (0.9990, 0.9998, 1.0008) and
