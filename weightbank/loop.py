@@ -80,22 +80,25 @@ def owed(ledger: Ledger, comparison: dict[str, Any]) -> list[Cell]:
 
 
 def named_lacking(ledger: Ledger, comparison: dict[str, Any]) -> list[train.Plan]:
-    cell = ledger.cell(comparison["lower"])
-    steps = cell[STEPS]
-    assert isinstance(steps, int)
-    plans = [
-        train.Plan(ledger.name(cell), seed, steps, comparison[RATES][side])
-        for seed in named_seeds(comparison)
-        for side in reversed(SIDES)
-    ]
+    plans = []
+    for seed in named_seeds(comparison):
+        for cell, side in reversed(list(zip(sides(ledger, comparison), SIDES))):
+            steps = cell[STEPS]
+            assert isinstance(steps, int)
+            plans.append(train.Plan(ledger.name(cell), seed, steps, comparison[RATES][side]))
+    # A named run that ended without a finite loss abandons the comparison, so the runs after it are not worth training.
+    if any(plan.path.exists() and not math.isfinite(plan.read().validation_loss) for plan in plans):
+        return []
     return [plan for plan in plans if not plan.path.exists()]
 
 
 def cost(ledger: Ledger, comparison: dict[str, Any]) -> float:
     if RATES not in comparison:
         return sum(hours(ledger, cell) for cell in owed(ledger, comparison))
-    pace = seconds_per_step(ledger, ledger.cell(comparison["lower"]))
-    return sum(plan.steps for plan in named_lacking(ledger, comparison)) * pace / 3600
+    return sum(
+        plan.steps * seconds_per_step(ledger, ledger.parse(plan.config, plan.steps)) / 3600
+        for plan in named_lacking(ledger, comparison)
+    )
 
 
 def unfinished(hypothesis: dict[str, Any]) -> list[dict[str, Any]]:

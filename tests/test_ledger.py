@@ -196,17 +196,17 @@ def test_a_comparison_that_names_its_rates_reads_those_rates_at_its_seeds() -> N
 @pytest.mark.parametrize(
     "comparison",
     [
-        {"lower": {STEPS: 32000}, "higher": {"shared": "both", STEPS: 32000}, "rates": {"lower": 1e-3, "higher": 2e-3}},
         {"lower": {STEPS: 32000}, "higher": {STEPS: 32000}, "rates": {"lower": 1e-3, "higher": 1e-3}},
         {"lower": {STEPS: 32000}, "higher": {STEPS: 32000}, "rates": {"higher": 2e-3}},
         {"lower": {STEPS: 32000}, "higher": {STEPS: 32000}, "rates": {"lower": 1e-3, "higher": 2e-3}, "seeds": [3]},
         {"lower": {STEPS: 32000}, "higher": {STEPS: 32000}, "rates": {"lower": 1e-3, "higher": 2e-3}, "seeds": []},
         {"lower": {STEPS: 32000}, "higher": {STEPS: 32000}, "seeds": [0]},
+        {"lower": {STEPS: 32000}, "higher": {"shared": "both", STEPS: 32000}, "rates": {"lower": 1e-3, "higher": 2e-3}, "seeds": [0]},
     ],
 )
-def test_named_rates_compare_one_cell_with_itself_at_two_rates(comparison: dict[str, Any]) -> None:
+def test_named_rates_need_a_rate_for_each_side_two_rates_for_one_cell_and_known_seeds(comparison: dict[str, Any]) -> None:
     added = {**fields(), "hypotheses": [{"id": "doubt", "priority": 1, "status": OPEN, "statement": "", "settle": [comparison]}]}
-    with pytest.raises(ValueError, match="compare one cell with itself"):
+    with pytest.raises(ValueError, match="give a rate for each side"):
         Ledger(added)
 
 

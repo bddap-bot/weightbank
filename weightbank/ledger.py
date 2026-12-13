@@ -145,13 +145,13 @@ class Ledger:
                     continue
                 rates = comparison.get(RATES, {})
                 if (
-                    comparison["lower"] != comparison["higher"]
-                    or set(rates) != set(SIDES)
-                    or rates["lower"] == rates["higher"]
+                    set(rates) != set(SIDES)
+                    or (comparison["lower"] == comparison["higher"] and rates["lower"] == rates["higher"])
+                    or (comparison["lower"] != comparison["higher"] and NAMED_SEEDS in comparison)
                     or not named_seeds(comparison)
                     or not set(named_seeds(comparison)) <= set(SEEDS)
                 ):
-                    raise ValueError(f"{hypothesis['id']}: named {RATES} compare one cell with itself at two rates and seeds among {SEEDS}")
+                    raise ValueError(f"{hypothesis['id']}: named {RATES} give a rate for each side, two rates and seeds among {SEEDS} where a cell is compared with itself, and no seeds otherwise")
         if len({hypothesis["id"] for hypothesis in self.hypotheses}) != len(self.hypotheses):
             raise ValueError("two hypotheses share an id")
         self.rounds: list[dict[str, Any]] = [dict(entry) for entry in fields["rounds"]]

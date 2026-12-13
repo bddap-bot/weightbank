@@ -199,6 +199,36 @@ def test_a_comparison_that_names_its_rates_trains_those_runs_and_no_sweep(monkey
     assert row is not None and row.rate == 4e-3
 
 
+def test_two_cells_compared_at_named_rates_train_three_seeds_each_and_no_sweep(monkeypatch: pytest.MonkeyPatch) -> None:
+    trained = trainer(monkeypatch)
+    monkeypatch.setattr(report, "main", lambda ledger: None)
+    monkeypatch.setattr("sys.argv", ["loop", "--gpu-hours", "100"])
+    longer: Cell = {"shared": "both", "chunks": 2, STEPS: 128000}
+    pair = {"lower": LONGEST, "higher": longer, "rates": {"lower": 1e-3, "higher": 2e-3}}
+    made = ledger({**hypothesis("longer", 1), "settle": [pair]})
+    assert loop.cost(made, made.hypotheses[0]["settle"][0]) == pytest.approx(6 * 128000 * 0.1 / 3600)
+    made.write()
+    loop.main()
+    assert trained == [
+        plan for seed in (0, 1, 2) for plan in (Plan("both-c2", seed, 128000, 2e-3), Plan("both-routed", seed, 128000, 1e-3))
+    ]
+    after = Ledger.read()
+    assert after.rounds[0]["differences"] == [-0.001, -0.001, -0.001] and after.hypotheses[0]["status"] == OPEN
+    assert "128000/both-routed at rate 0.001 against 128000/both-c2 at rate 0.002" in after.rounds[0]["why"]
+
+
+def test_a_named_run_that_ends_without_a_finite_loss_abandons_the_comparison_at_once(monkeypatch: pytest.MonkeyPatch) -> None:
+    trained = trainer(monkeypatch)
+    monkeypatch.setattr(report, "main", lambda ledger: None)
+    monkeypatch.setattr("sys.argv", ["loop", "--gpu-hours", "100"])
+    longer: Cell = {"shared": "both", "chunks": 2, STEPS: 128000}
+    record(Plan("both-c2", 0, 128000, 2e-3), float("nan"))
+    ledger({**hypothesis("longer", 1), "settle": [{"lower": LONGEST, "higher": longer, "rates": {"lower": 1e-3, "higher": 2e-3}}]}).write()
+    loop.main()
+    after = Ledger.read()
+    assert trained == [] and "its named runs did not all end with a finite loss" in after.rounds[0]["reading"]
+
+
 def test_a_round_that_lacks_both_cells_trains_them_seed_by_seed(monkeypatch: pytest.MonkeyPatch) -> None:
     trained = trainer(monkeypatch)
     monkeypatch.setattr(report, "main", lambda ledger: None)

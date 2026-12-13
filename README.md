@@ -199,7 +199,10 @@ four lists:
   otherwise, and the loop does not pick it again. Completing the second rate is an edit:
   remove `seeds`, and the loop trains the other seeds; the comparison then reads by the
   rule for three seeds, and the cell's row reports whichever complete rate has the lower
-  mean, so every comparison that names the cell is read again at it. One with no comparison
+  mean, so every comparison that names the cell is read again at it. Two different cells
+  may name their rates the same way, for a budget where a sweep of its own is not
+  affordable: the loop then trains three seeds of each at those rates, seed by seed, and the
+  comparison reads by the rule for three seeds. One with no comparison
   stays listed and is never picked.
 - **`rounds`.** What each round of the loop picked, why, and what it changed.
 
