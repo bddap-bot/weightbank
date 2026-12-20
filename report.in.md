@@ -84,26 +84,45 @@ Does the project now have something others could not already take from published
 measurement, yes; a method, no. The method is the published one: every part of the design
 can be taken from the sources in "Prior art", and a reader who shared attention alone on
 their strength would have built this model. What those sources do not give, in what was
-read, is the comparison that says which weights to share: no table read of models trained
-from scratch sets attention-only
-sharing against whole-layer sharing with stored weights held equal, at one depth or
-several. This repository now holds that comparison at two depths, not separated at eight modules
-and in favour of attention alone at sixteen, reproducible from its run files. One source
+read, is two comparisons, both now held here at three seeds and reproducible from the run
+files.
+
+The first says which weights to share. With stored weights 0.04% apart and compute equal,
+sharing attention alone ends below cycling whole layers at twelve modules (7.2 million
+stored weights; every seed, both losses; round 29) and at sixteen (9.6 million; every seed
+on validation loss, two of three held out; round 22), and at eight modules (4.9 million) at
+two seeds of three. The margin is 0.003 to 0.005 nats per byte, about a third to a half of
+a percent of the loss, and does not grow steadily with depth. The two single runs that
+tested whether either sixteen-module arm had been run below its best learning rate moved
+neither (rounds 27 and 28).
+
+The second is against the unshared model of the same compute. At sixteen modules, four
+attention chunks store 9,598,784 weights, 75.2% of the unshared model's 12,756,800, and
+end below it at every seed on both losses at 32,000 steps (by 0.0053 on average; round
+25) and at 128,000 steps (0.9207 against 0.9300, by 0.0093; round 30). With four times
+the steps the lead did not close; it grew. Over the last 16,000 steps the unshared model's
+validation curve rises slightly at one seed, is level at one and falls at one, while the
+shared model's still falls at every seed; the measure of an upturn fixed before the runs
+was tripped by the unshared model at every seed and by the shared model at one, so by that
+rule's letter it does not separate the two. So the lead is not the unshared model's slow start. Whether it is the
+shared model's fewer free weights fitting a small text less closely is not settled: a run of
+128,000 steps draws about 23 times the length of the training text, the unshared model was
+not given a regulariser beyond the weight decay every cell has, and the 128,000-step runs
+used the rates chosen at 32,000 steps with no sweep of their own.
+
+What limits both: one width (256), one dataset of 90 million bytes, models of 5 to 13
+million weights, three seeds, differences under one percent of the loss, and one source
 whose abstract names attention sharing and whole-layer sharing against parameter-matched
-unshared baselines, without saying the attention is shared across layers, could not be read in full,
-so "not published" is a statement about the reading; and whether a shared model ending
-below the unshared model of its compute is published for attention-only sharing was not
-searched for. And the measurement is narrow: one
-width, one dataset, three seeds, differences at 32,000 steps of about half a percent of
-the loss, and a
-budget at which a run draws about six times the length of its training text, where the
-model with fewer free weights may be ahead for fitting that text less closely. What it
-would take to widen it is in the ledger as open hypotheses: the whole-chunk cell and the
-unshared cell at the rates their sweeps did not reach, the pair at twelve modules, and the
-shared and unshared models at four times the steps. In compute the design saves nothing at
-any depth tried: it is a way to store a quarter fewer weights (on the GPU, 37 MiB of
-weights against the unshared model's 49 at sixteen modules, with training peaks within 2%
-of each other).
+unshared baselines, without saying the attention is shared across layers, that could not be
+read in full in two attempts, so "not published" is a statement about the reading. Whether
+a shared model ending below the unshared model of its compute is published for
+attention-only sharing was not searched for; the nearest source read, Zhussip et al., finds
+a cost at far larger scale. In compute the design saves nothing at any depth tried: it is a
+way to store a quarter fewer weights (on the GPU, 37 MiB of weights against the unshared
+model's 49 at sixteen modules, with training peaks within 2% of each other). What would
+widen or undo the measurement is in the ledger as open hypotheses: the whole-chunk arm at
+128,000 steps, the unshared model at twelve modules, the unshared model's rate at 128,000
+steps, a regularised unshared model, and a larger width and text.
 
 A map that training can reorder, started from the fixed map, adds nothing to it: it moved
 at every seed and ended at the fixed map's loss (round 23, under "Fixed maps").
@@ -320,6 +339,33 @@ twelve and at two seeds of three at eight and at sixteen. The margin does not gr
 average 0.0034 at eight modules, 0.0032 at twelve and 0.0046 at sixteen. No unshared
 twelve-module model has runs, so whether either shared model matches the unshared one at
 this depth is not measured.
+
+Round 30 trained the shared and the unshared sixteen-module models for 128,000 steps, three
+seeds each, at the rates their seeds ran at with 32,000 steps (0.002 and 0.001; a sweep at
+this budget did not fit the round, so that these are the best rates here is assumed). What
+each outcome would count as was written into the hypothesis before the first run. Four
+attention chunks reach 0.9207 (0.9202, 0.9205, 0.9214) and the unshared model 0.9300
+(0.9310, 0.9278, 0.9313): the shared model is lower at every seed, by 0.0108, 0.0073 and
+0.0099 on validation loss and by 0.0137, 0.0082 and 0.0142 on the held-out loss, so the
+hypothesis is supported and outcome (a), the gap closing, is ruled out: the mean gap went
+from 0.0053 at 32,000 steps to 0.0093. Between (b), a lead that lasts, and (c), a
+regularisation effect, the rule written beforehand gives (b) with a doubt. Each unshared
+run ends below the same seed's 32,000-step run (0.9310, 0.9278, 0.9313 against 0.9507,
+0.9483, 0.9497), which (b) asks for. But the curve test, the last value against the
+lowest, was tripped by four of the six runs, the unshared model at every seed (0.0041,
+0.0031 and 0.0065 above its lowest) and the shared model at one (0.0022, 0.0025, 0.0049),
+so neither (b)'s still-falling curve nor (c)'s upturn in the unshared model alone is met.
+That test turned out to read one noisy point: the curve's last eight values of a run span
+0.003 to 0.005. Averaged over 8,000 steps, a reading made after the runs and so worth less
+than the rule, the unshared model's curve over its last three such stretches goes 0.9437,
+0.9417, 0.9434 at seed 0, 0.9413, 0.9386, 0.9386 at seed 1 and 0.9422, 0.9406, 0.9396 at
+seed 2: up by 0.0017 at one seed, level at one and down by 0.0010 at one, while the shared
+model's still falls at every seed (by 0.0017 to 0.0031 over its last stretch). Halfway through training the unshared model is
+the lower one (0.977 against 0.993 on the curve over steps 64,000 to 72,000, averaged over seeds); the shared
+model passes it near step 110,000. So the unshared model slows down first, its
+validation loss rising a little at one seed of three, which is what a model that has begun to fit its training text more
+closely than the shared one would also do, and the runs cannot tell that from a lead that
+more data would leave standing.
 
 Round 26 went back to the classic architecture: eight modules that all use one attention chunk,
 4,673,280 stored weights, against the plain model of six modules, which stores 5.6% more
