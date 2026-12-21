@@ -15,7 +15,7 @@ at its stored weights; negative means the configuration beats a plain model of i
 
 ## How a run ends
 
-A run ends after a fixed number of optimizer steps, 8,000 or 32,000, set before it starts.
+A run ends after a fixed number of optimizer steps, 8,000, 32,000 or 128,000, set before it starts.
 Nothing watches the validation loss: no run stops early for having learned enough, and none
 is trained until its loss stops falling. The one exception is a run whose training loss
 stops being a finite number, which is ended and recorded as lost. The learning rate climbs for 200 steps and then follows a cosine down to a tenth of
@@ -107,8 +107,9 @@ was tripped by the unshared model at every seed and by the shared model at one, 
 rule's letter it does not separate the two. So the lead is not the unshared model's slow start. Whether it is the
 shared model's fewer free weights fitting a small text less closely is not settled: a run of
 128,000 steps draws about 23 times the length of the training text, the unshared model was
-not given a regulariser beyond the weight decay every cell has, and the 128,000-step runs
-used the rates chosen at 32,000 steps with no sweep of their own.
+not given a regulariser beyond the weight decay every cell has, and round 30 used the rates
+chosen at 32,000 steps. Halving the unshared model's rate made both losses worse at seed 0
+(round 31). The higher rate remains untested at this budget.
 
 What limits both: one width (256), one dataset of 90 million bytes, models of 5 to 13
 million weights, three seeds, differences under one percent of the loss, and one source
@@ -366,6 +367,12 @@ model passes it near step 110,000. So the unshared model slows down first, its
 validation loss rising a little at one seed of three, which is what a model that has begun to fit its training text more
 closely than the shared one would also do, and the runs cannot tell that from a lead that
 more data would leave standing.
+
+Round 31 halved the unshared model's learning rate from 0.001 to 0.0005 at 128,000 steps.
+At seed 0 its validation loss rose from 0.9310 to 0.9462 and its held-out loss from
+0.9339 to 0.9506. The shared model reached 0.9202 on both. The lower rate lost the
+single-seed comparison, so it got no further seeds. The rate hypothesis stays open
+until the comparison at 0.002.
 
 Round 26 went back to the classic architecture: eight modules that all use one attention chunk,
 4,673,280 stored weights, against the plain model of six modules, which stores 5.6% more

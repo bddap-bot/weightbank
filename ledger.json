@@ -694,7 +694,8 @@
      "lower": {"modules": 16, "steps": 128000, "architecture": "modern"},
      "higher": {"modules": 16, "steps": 128000, "architecture": "modern"},
      "rates": {"lower": 0.001, "higher": 0.0005},
-     "seeds": [0]
+     "seeds": [0],
+     "differences": [-0.0152]
     },
     {
      "lower": {"modules": 16, "steps": 128000, "architecture": "modern"},
@@ -1472,6 +1473,22 @@
    "differences": [-0.0108, -0.0073, -0.0099],
    "reading": "128000/attn-l16-modern reached 0.9207 nats per byte with 9,598,784 stored weights at rate 0.002; 128000/l16-modern reached 0.9300 with 12,756,800 at rate 0.001. Lower minus higher by seed: -0.0108, -0.0073, -0.0099. sharing-attention-alone-beats-the-unshared-model-at-sixteen-modules-with-four-times-the-steps went from open to supported.",
    "note": "In plain words: with four times the steps the shared model's lead over the unshared model did not close; it grew. Sixteen modern modules sharing four attention chunks reach 0.9207 at 128,000 steps (0.9202, 0.9205, 0.9214) with 9,598,784 stored weights at rate 0.002; the unshared sixteen-module model reaches 0.9300 (0.9310, 0.9278, 0.9313) with 12,756,800 at rate 0.001. Shared minus unshared by seed: -0.0108, -0.0073, -0.0099 on validation loss and -0.0137, -0.0082, -0.0142 on the held-out loss (0.9202, 0.9201, 0.9196 against 0.9339, 0.9283, 0.9338); at 32,000 steps the validation differences were -0.0065, -0.0028, -0.0065. Of the outcomes written before the runs: (a), the gap closing, is ruled out. Between (b) and (c) the rule gives (b) with a doubt: every unshared run ends below its 32,000-step run, but the last value of the validation curve is more than 0.003 above its lowest in the unshared model at every seed (0.0041, 0.0031, 0.0065) and in the shared model at one (0.0022, 0.0025, 0.0049), so the upturn is not the unshared model's alone, and that test reads a single point of a curve whose last eight values span 0.003 to 0.005. Averaged over 8,000 steps, a reading made after the runs, over its last 16,000 steps the unshared model's curve rises by 0.0017 at one seed, is level at one and falls by 0.0010 at one, and the shared model's still falls at every seed. So the lead is not the unshared model's slow start, and whether it is the shared model fitting a small text less closely is not settled. The rates are those chosen at 32,000 steps; no sweep ran at this budget. Two attempts at the shared model's seed 0 were stopped from outside partway (at steps 7,500 and 9,500) and that run was trained again from the start; the round's GPU-hours count finished runs only."
+  },
+  {
+   "hypothesis": "the-unshared-sixteen-module-model-had-its-best-learning-rate-at-128000-steps",
+   "lower": {"modules": 16, "steps": 128000, "architecture": "modern"},
+   "higher": {"modules": 16, "steps": 128000, "architecture": "modern"},
+   "rates": {"lower": 0.001, "higher": 0.0005},
+   "seeds": [0],
+   "budget_gpu_hours": 15,
+   "estimated_gpu_hours": 7.5,
+   "why": "the-unshared-sixteen-module-model-had-its-best-learning-rate-at-128000-steps (priority 2) is the highest-priority open hypothesis with an unfinished comparison that fits 15 GPU-hours; the cheapest is 128000/l16-modern at rate 0.001 against 128000/l16-modern at rate 0.0005, estimated at 7.5 GPU-hours. Passed over: sharing-attention-alone-beats-sharing-whole-modules-at-sixteen-modules-with-four-times-the-steps (priority 2, 27.3 GPU-hours).",
+   "runs": ["runs/128000/l16-modern-lr0.0005-s0.json"],
+   "rows": ["128000/l16-modern"],
+   "gpu_hours": 11.4,
+   "statuses": {},
+   "differences": [-0.0152],
+   "reading": "128000/l16-modern reached 0.9310 nats per byte with 12,756,800 stored weights at rate 0.001; 128000/l16-modern reached 0.9462 with 12,756,800 at rate 0.0005. Lower minus higher by seed (seed 0 alone): -0.0152. No status changed."
   }
  ],
  "cells": [
@@ -1512,6 +1529,13 @@
    "loss": 0.93,
    "seed_sd": 0.0019,
    "runs": [
+    {
+     "file": "runs/128000/l16-modern-lr0.0005-s0.json",
+     "rate": 0.0005,
+     "seed": 0,
+     "loss": 0.9462,
+     "seconds": 41033
+    },
     {
      "file": "runs/128000/l16-modern-lr0.001-s0.json",
      "rate": 0.001,
