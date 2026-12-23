@@ -701,7 +701,8 @@
      "lower": {"modules": 16, "steps": 128000, "architecture": "modern"},
      "higher": {"modules": 16, "steps": 128000, "architecture": "modern"},
      "rates": {"lower": 0.001, "higher": 0.002},
-     "seeds": [0]
+     "seeds": [0],
+     "differences": [0.0074]
     }
    ]
   },
@@ -730,6 +731,19 @@
    "status": "open",
    "statement": "The sixteen-module result is not a property of one small size: at a larger width, and on a training text a run does not pass over many times, sixteen modules sharing four attention chunks still end at or below the unshared model of the same compute and below whole chunks cycled at equal stored weights. Every cell here has width 256 or less and trains on 90 million bytes, of which a 32,000-step run draws about six times the length and a 128,000-step run about 23 times. The width axis ends at 256, and by an estimate from scaling, not a measurement, a sixteen-module model of width 512 does not train on the 8 GB card these runs used; the ledger holds no larger text. So no cell can settle this yet; it stays listed until one can.",
    "settle": []
+  },
+  {
+   "id": "sharing-attention-still-leads-at-the-best-unshared-rate-on-seed-zero",
+   "priority": 1,
+   "status": "open",
+   "statement": "At 128,000 steps the sixteen-module model sharing four attention chunks still ends below the unshared model at the rate that won the unshared sweep on seed 0. Round 32 narrowed the validation gap to 0.0034 at rate 0.002. Two more unshared seeds at that rate complete the comparison with the shared runs from round 30. Supported means the lead survives on validation, with a qualification if any held-out seed disagrees. Open means the lead is no longer established and refuted means the unshared model wins. The original comparison at different rates retains its own status.",
+   "settle": [
+    {
+     "lower": {"shared": "attn", "modules": 16, "steps": 128000, "architecture": "modern"},
+     "higher": {"modules": 16, "steps": 128000, "architecture": "modern"},
+     "rates": {"lower": 0.002, "higher": 0.002}
+    }
+   ]
   }
  ],
  "rounds": [
@@ -1489,6 +1503,23 @@
    "statuses": {},
    "differences": [-0.0152],
    "reading": "128000/l16-modern reached 0.9310 nats per byte with 12,756,800 stored weights at rate 0.001; 128000/l16-modern reached 0.9462 with 12,756,800 at rate 0.0005. Lower minus higher by seed (seed 0 alone): -0.0152. No status changed."
+  },
+  {
+   "hypothesis": "the-unshared-sixteen-module-model-had-its-best-learning-rate-at-128000-steps",
+   "lower": {"modules": 16, "steps": 128000, "architecture": "modern"},
+   "higher": {"modules": 16, "steps": 128000, "architecture": "modern"},
+   "rates": {"lower": 0.001, "higher": 0.002},
+   "seeds": [0],
+   "budget_gpu_hours": 15,
+   "estimated_gpu_hours": 7.5,
+   "why": "the-unshared-sixteen-module-model-had-its-best-learning-rate-at-128000-steps (priority 2) is the highest-priority open hypothesis with an unfinished comparison that fits 15 GPU-hours; the cheapest is 128000/l16-modern at rate 0.001 against 128000/l16-modern at rate 0.002, estimated at 7.5 GPU-hours. Passed over: sharing-attention-alone-beats-sharing-whole-modules-at-sixteen-modules-with-four-times-the-steps (priority 2, 27.3 GPU-hours).",
+   "runs": ["runs/128000/l16-modern-lr0.002-s0.json"],
+   "rows": ["128000/l16-modern"],
+   "gpu_hours": 6.9,
+   "statuses": {},
+   "differences": [0.0074],
+   "reading": "128000/l16-modern reached 0.9310 nats per byte with 12,756,800 stored weights at rate 0.001; 128000/l16-modern reached 0.9236 with 12,756,800 at rate 0.002. Lower minus higher by seed (seed 0 alone): +0.0074. No status changed.",
+   "note": "One earlier attempt stopped after the log reached step 11,000. Its estimated 0.74 GPU-hours are outside the completed run's time."
   }
  ],
  "cells": [
@@ -1556,6 +1587,13 @@
      "seed": 2,
      "loss": 0.9313,
      "seconds": 28401
+    },
+    {
+     "file": "runs/128000/l16-modern-lr0.002-s0.json",
+     "rate": 0.002,
+     "seed": 0,
+     "loss": 0.9236,
+     "seconds": 24881
     }
    ]
   },

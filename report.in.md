@@ -108,8 +108,10 @@ rule's letter it does not separate the two. So the lead is not the unshared mode
 shared model's fewer free weights fitting a small text less closely is not settled: a run of
 128,000 steps draws about 23 times the length of the training text, the unshared model was
 not given a regulariser beyond the weight decay every cell has, and round 30 used the rates
-chosen at 32,000 steps. Halving the unshared model's rate made both losses worse at seed 0
-(round 31). The higher rate remains untested at this budget.
+chosen at 32,000 steps. At seed 0, doubling the unshared rate to 0.002 cut the validation
+gap from 0.0108 to 0.0034 and the held-out gap from 0.0137 to 0.0023 (round 32), using the
+losses rounded to four places.
+The other two seeds at that rate are needed to judge the lead.
 
 What limits both: one width (256), one dataset of 90 million bytes, models of 5 to 13
 million weights, three seeds, differences under one percent of the loss, and one source
@@ -122,8 +124,8 @@ a cost at far larger scale. In compute the design saves nothing at any depth tri
 way to store a quarter fewer weights (on the GPU, 37 MiB of weights against the unshared
 model's 49 at sixteen modules, with training peaks within 2% of each other). What would
 widen or undo the measurement is in the ledger as open hypotheses: the whole-chunk arm at
-128,000 steps, the unshared model at twelve modules, the unshared model's rate at 128,000
-steps, a regularised unshared model, and a larger width and text.
+128,000 steps, the unshared model at twelve modules, the lead at the unshared model's best
+rate on seed 0 at 128,000 steps, a regularised unshared model, and a larger width and text.
 
 A map that training can reorder, started from the fixed map, adds nothing to it: it moved
 at every seed and ended at the fixed map's loss (round 23, under "Fixed maps").
@@ -371,8 +373,14 @@ more data would leave standing.
 Round 31 halved the unshared model's learning rate from 0.001 to 0.0005 at 128,000 steps.
 At seed 0 its validation loss rose from 0.9310 to 0.9462 and its held-out loss from
 0.9339 to 0.9506. The shared model reached 0.9202 on both. The lower rate lost the
-single-seed comparison, so it got no further seeds. The rate hypothesis stays open
-until the comparison at 0.002.
+single-seed comparison, so it got no further seeds. The rate hypothesis remained open.
+
+Round 32 doubled the unshared rate to 0.002. At seed 0 the unshared model reached
+0.9236 on validation and 0.9225 held out. It came closer to the shared model on both
+losses and beat its own runs at 0.001 and 0.0005. The hypothesis that 0.001 was best
+stays open under the ledger rule because the two rate comparisons disagree.
+The smaller gap could fall within the spread across seeds. Comparing both models
+at 0.002 takes two more unshared runs and reuses the three shared runs from round 30.
 
 Round 26 went back to the classic architecture: eight modules that all use one attention chunk,
 4,673,280 stored weights, against the plain model of six modules, which stores 5.6% more
