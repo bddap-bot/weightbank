@@ -156,7 +156,7 @@ The environment is pinned in `shell.nix` (PyTorch with CUDA); enter it with `nix
 
 ```sh
 python -m weightbank.train both-routed --seed 0 --steps 8000 --rate 1e-3
-python -m weightbank.loop --gpu-hours 12           # one round: pick a cell, train it, record it
+python -m weightbank.loop --gpu-hours 12           # one round
 python -m weightbank.report                        # report.md, chart.png and curves.png from runs/ and the ledger
 python -m weightbank.memory both-modern modern     # peak GPU memory of cells, into runs/memory.json
 python -m weightbank.compress                      # compress.md and its charts from runs/compress/
@@ -187,26 +187,26 @@ four lists:
 - **`hypotheses`.** Each has an `id`, a `statement`, a `priority` and `settle`: comparisons
   `{"lower": cell, "higher": cell}` claiming the first cell reaches the lower loss, a cell
   written as its non-default values. `status` and each comparison's `differences` are
-  computed, never written by hand. A comparison is finished when both cells have three
-  seeds at one learning rate. A hypothesis is `supported` when every comparison is finished
+  computed, never written by hand. By default a comparison finishes when both cells have
+  finite losses at three seeds at one learning rate. A hypothesis is `supported` when every comparison is finished
   and in each the lower cell wins at every seed by a mean margin above both cells' seed
   spread, `refuted` when it loses so in each, and `open` otherwise. A doubt about a cell's
   learning rate is a comparison of the cell with itself that names the two rates,
   `"rates": {"lower": r, "higher": r}`, and the seed, `"seeds": [0]`: the loop trains
   exactly the named runs that are missing and no sweep, and the comparison is finished when
-  they exist. At fewer than three seeds it can only close the doubt, as a rate sweep
+  they have finite losses. At fewer than three seeds it can only close the doubt, as a rate sweep
   does at one seed: `supported` when the first rate is no higher at each seed, `open`
   otherwise, and the loop does not pick it again. Completing the second rate is an edit:
   remove `seeds`, and the loop trains the other seeds; the comparison then reads by the
   rule for three seeds, and the cell's row reports whichever complete rate has the lower
-  mean, so every comparison that names the cell is read again at it. Two different cells
+  mean, so comparisons without named rates use that rate. Two different cells
   may name their rates the same way, for a budget where a sweep of its own is not
   affordable: the loop then trains three seeds of each at those rates, seed by seed, and the
   comparison reads by the rule for three seeds. One with no comparison
   stays listed and is never picked.
 - **`rounds`.** What each round of the loop picked, why, and what it changed.
 
-Each round of `python -m weightbank.loop --gpu-hours H` takes the open hypotheses with an
+When starting a new round, `python -m weightbank.loop --gpu-hours H` takes the open hypotheses with an
 unfinished comparison, lowest priority number first and ledger order among equals, and
 picks the first that has a comparison whose estimated cost is at most H GPU-hours, at its
 cheapest such comparison. It trains what the two cells lack (a cell that has its runs costs
@@ -220,10 +220,9 @@ Adding a value to an axis is one entry, `[value, tag, plain words]`, in that axi
 axis is one entry in `axes`. Names, the cells hypotheses may name, the loop and the report's
 tables follow, and cells already tried sit at a new axis's default. The model has to know
 the value: an axis is a field of `ModelConfig` in `weightbank/model.py` of the same name,
-or one of the three sharing axes that `weightbank/configs.py` turns into banks, and a cell
+`steps`, or one of the bank axes in `weightbank/configs.py`, and a cell
 naming a value the model cannot build is refused. Defaults and tags are what run names are
-spelled from: after changing one, the run files under the old spelling no longer match and
-the ledger refuses them until they are renamed.
+spelled from: the ledger checks each run's filename against its contents.
 
 ## License
 

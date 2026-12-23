@@ -102,7 +102,6 @@ def test_groups_puts_similar_layers_together() -> None:
 
 
 def shared_layers(rank: int) -> list[Tensor]:
-    """Layers that are one matrix under different hidden-unit orders, plus a rank-`rank` term."""
     generator = torch.Generator().manual_seed(0)
     centre = torch.randn(HIDDEN, 3 * WIDTH, generator=generator)
     layers = []

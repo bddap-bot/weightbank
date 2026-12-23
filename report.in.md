@@ -1,6 +1,5 @@
 # Routing into a shared weight bank against smaller plain models
 
-Every table below is written by `python -m weightbank.report` from the run files in `runs/`.
 Loss is cross-entropy on the validation split in nats per byte (divide by 0.693 for bits).
 
 Two experiments are reported together. The first trained every configuration for 8,000 steps
@@ -17,10 +16,10 @@ at its stored weights; negative means the configuration beats a plain model of i
 
 A run ends after a fixed number of optimizer steps, 8,000, 32,000 or 128,000, set before it starts.
 Nothing watches the validation loss: no run stops early for having learned enough, and none
-is trained until its loss stops falling. The one exception is a run whose training loss
-stops being a finite number, which is ended and recorded as lost. The learning rate climbs for 200 steps and then follows a cosine down to a tenth of
-its peak, which it reaches at the last step. The loss reported for a run is the validation
-loss of the weights as they stand after that last step, over the whole validation split; no
+is trained until its loss stops falling. The one exception is a run whose logged training loss
+stops being a finite number, which is ended and recorded as lost. The learning rate climbs for 200 steps and then follows a cosine toward a tenth of
+its peak. The loss reported for a run is the validation
+loss of the weights as they stand after the last step, over complete validation windows; no
 earlier or best checkpoint is kept.
 
 No run here is converged. The table sets each cell stopped at 8,000 steps (seed 0, the best
@@ -715,10 +714,7 @@ its axes, every cell tried with the run files behind it, the hypotheses, and eac
 loop has run. The sections after it write up the two experiments that came before the loop. A cell is one value
 on every axis. A cell's name is the tags of its values that differ from the default, in the
 order of the axes, and `full` when none does; the training budget is the directory the run
-file sits in. Learning rate and seed are not axes. A cell at the first budget is run at
-three seeds at one rate and swept over three rates at seed 0; a cell at a longer budget gets
-its rate from the sweep described under "Choosing the learning rate" and is then run at
-three seeds at that rate.
+file sits in. Learning rate and seed are not axes.
 
 ### Axes
 
@@ -731,9 +727,9 @@ refused. With nothing shared, `pick`, `chunks` and `rank` stay at their defaults
 
 ### Hypotheses
 
-A hypothesis claims that one cell reaches a lower validation loss than another, and lists
-the comparisons that would settle it. A comparison is finished when each of its cells has
-three seeds at one learning rate, its own. It favours the hypothesis when the lower cell is
+A hypothesis lists the comparisons that would settle it. By default a comparison finishes
+when each cell has finite losses at three seeds at its own rate. It favours the hypothesis
+at three seeds when the lower cell is
 below the higher one at every seed and the mean difference exceeds both cells' seed spread
 (standard deviation), and goes against it when the lower cell is above by the same test. A
 hypothesis is `supported` when all its comparisons are finished and favour it, `refuted`
@@ -743,15 +739,14 @@ hand in the ledger; statuses are computed.
 
 {{hypotheses}}
 
-### How a round picks its cell
+### How a round picks its comparison
 
 `python -m weightbank.loop --gpu-hours H` runs one round:
 
 1. Take the open hypotheses that have an unfinished comparison, lowest priority number
    first, ledger order among equals.
-2. Cost each unfinished comparison: the steps its two cells still lack under the run
-   protocol of "Choosing the learning rate" (three runs at the first budget, at least two
-   at the cell's own budget to choose the rate, then the other two seeds), at the seconds
+2. Cost each unfinished comparison by the runs missing at named rates or under the run
+   protocol of "Choosing the learning rate", at the seconds
    per step of the tried cell that differs on the fewest axes, the slowest among ties. A
    tried cell's seconds per step are those of its fastest run with a finite loss at any
    budget: a run that sat stopped or shared the card only gained time, so the fastest is the
@@ -759,8 +754,7 @@ hand in the ledger; statuses are computed.
 3. Pick the first hypothesis with a comparison costing at most H GPU-hours, and its
    cheapest such comparison. Hypotheses passed over, as too costly or for a rate sweep that
    cannot go on, are named in the round.
-4. Train what the two cells lack, one run at a time; a cell that already has its three
-   seeds costs nothing. Then rewrite the ledger's cells and statuses from the run files, and
+4. Train what the two cells lack, one run at a time. Then rewrite the ledger's cells and statuses from the run files, and
    this report and chart from the ledger.
 
 The estimate is a floor, since a rate sweep that lands on the edge of its grid adds runs,
@@ -771,8 +765,7 @@ process sat stopped while other work held the card, keeps a pace that changes du
 training, and does not count the validation pass after each window. The runs before round 2 recorded
 the wall time inside their training loop instead, stops included; their files keep those
 seconds, and the estimate reads past them by taking each cell's fastest run.
-With no hypothesis to pick the loop trains nothing. A comparison whose runs end without
-three finite seeds is marked abandoned in the ledger and not picked again.
+With no hypothesis to pick the loop trains nothing. An abandoned comparison is not picked again.
 
 ### Rounds
 
@@ -803,13 +796,12 @@ modules, 0.039, is about three times its margin over the narrowed one, 0.012.
 
 ### GPU memory
 
-Peak memory held by PyTorch's allocator on the GPU while a cell runs, measured by
+Peak GPU memory occupied by tensors above baseline while a cell runs, measured by
 `python -m weightbank.memory` on freshly initialised weights and random bytes: the weights
 alone as 32-bit floats; one forward pass at inference over 1 window of 256 bytes and over
 the 256 windows of a validation batch, with nothing kept for gradients; and three training
 steps of 64 windows, with the gradients and the optimizer's two moments per weight. Every
-peak includes the weights. It is the allocator's peak and not the process total, which adds
-the CUDA context, the same for every cell, and it leaves out the 95 MiB
+peak includes the weights. The measurement excludes the CUDA context and the 95 MiB
 of text a training run also keeps on the GPU.
 
 {{memory}}
@@ -995,14 +987,13 @@ the configuration's seed-0 long run; seeds 1 and 2 are then trained at that rate
 the edge of the rates tried gets the next rate a factor of two beyond it added, and the rule
 is applied again, in two cases: when the winner is not the best short rate (the long budget
 moved the optimum, so that side is followed until a tried rate lies beyond the winner), and
-when it leads the next-best rate by more than 0.005. A run whose training loss stops being
+when it leads the next-best rate by more than 0.005. A run whose logged training loss stops being
 finite is recorded with an infinite loss and loses.
 
 {{long-sweep}}
 
-Two kinds of cell have no sweep of their own and train at another cell's rate, so that
-the pair differs in one thing: `both-c8`, the full control computed through the bank code,
-at the full control's rate; and a fixed map other than the mod map at the mod map's rate.
+`both-c8`, the full control computed through the bank code, trains at the full control's rate.
+Drawn, ends and movable maps use the mod map's rate.
 At the first budget such a cell runs its three seeds at 1e-3 like any other.
 
 Limits of this choice: it is made on one seed, so where two rates differ by less than the
@@ -1394,5 +1385,5 @@ python -m weightbank.train <configuration> --seed <seed> --steps <steps> --rate 
 
 It writes `runs/<steps>/<configuration>-lr<learning rate>-s<seed>.json`.
 A configuration's name is its cell's name in the ledger. `python -m weightbank.loop
---gpu-hours <hours>` picks and trains the next cell, and `python -m weightbank.report`
+--gpu-hours <hours>` runs one round, and `python -m weightbank.report`
 rebuilds this file and the chart.

@@ -263,7 +263,7 @@ def finish(ledger: Ledger, entry: dict[str, Any], stuck: str | None = None) -> N
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Run one round: pick a cell by the ledger's hypotheses, train it, record it.")
+    parser = argparse.ArgumentParser(description="Run one comparison from the ledger.")
     parser.add_argument("--gpu-hours", type=float, required=True, help="the most this round may be estimated to cost")
     arguments = parser.parse_args()
     ledger = Ledger.read()

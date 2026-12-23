@@ -150,8 +150,6 @@ class Fit:
 
 
 def fit(layers: list[Tensor], assignment: list[int], rank: int, matched: bool) -> Fit:
-    """Bank matrices, each layer's hidden-unit order and each layer's low-rank correction that
-    together minimise squared weight error, for a given layer-to-bank assignment."""
     layers = list(layers)
     centres: list[Tensor] = []
     for chunk in range(max(assignment) + 1):
@@ -203,8 +201,6 @@ def low_rank(model: Lm, rank: int) -> Lm:
 
 
 def kept_rank(fitted: Fit, layer: int) -> int:
-    """The rank at which the layers of one bank matrix, stored low-rank with nothing shared,
-    take the bytes that matrix and their corrections take."""
     hidden, columns = fitted.layers[layer].shape
     members = fitted.assignment.count(fitted.assignment[layer])
     width = columns // 3

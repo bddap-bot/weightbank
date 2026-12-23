@@ -258,8 +258,7 @@ credited to sharing is mostly a gain from uneven treatment of layers, is from on
 nix-shell --run 'python -m weightbank.compress'
 ```
 
-It needs Nix (`shell.nix` pins the environment), a CUDA GPU (the runs here used one with 8 GB)
-and about 430 MB of downloads, which go into `data/compress/` and are checked against pinned SHA-256 sums. It runs
-every arm that `runs/compress/` lacks and rewrites this report and its two charts. With
-`runs/compress/` as committed it only rewrites the report; delete that directory to run
-everything again, about six and a half hours of healing on one RTX 2080.
+`shell.nix` pins the environment. The command runs
+every arm that `runs/compress/` lacks and rewrites this report and its two charts.
+Delete that directory to run everything again, about six and a half hours of healing on one RTX 2080
+with 8 GB. A fresh run downloads about 430 MB into `data/compress/` and checks the pinned SHA-256 sums.

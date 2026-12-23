@@ -59,7 +59,7 @@ def read(path: Path = PATH) -> dict[str, Memory]:
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Measure the peak GPU memory PyTorch's allocator holds for a cell, training and at inference."
+        description="Measure peak GPU tensor memory above baseline during training and inference."
     )
     parser.add_argument("cells", nargs="+", help="cell names, as the ledger's axes spell them")
     arguments = parser.parse_args()
