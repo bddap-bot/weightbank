@@ -113,22 +113,21 @@ a percent of the loss, and does not grow steadily with depth. The two single run
 tested whether either sixteen-module arm had been run below its best learning rate moved
 neither (rounds 27 and 28).
 
-The second is against the unshared model of the same compute. At sixteen modules, four
-attention chunks store 9,598,784 weights, 75.2% of the unshared model's 12,756,800, and
-end below it at every seed on both losses at 32,000 steps (by 0.0053 on average; round
-25) and at 128,000 steps (0.9207 against 0.9300, by 0.0093; round 30). With four times
-the steps the lead did not close; it grew. Over the last 16,000 steps the unshared model's
-validation curve rises slightly at one seed, is level at one and falls at one, while the
-shared model's still falls at every seed; the measure of an upturn fixed before the runs
-was tripped by the unshared model at every seed and by the shared model at one, so by that
-rule's letter it does not separate the two. So the lead is not the unshared model's slow start. Whether it is the
-shared model's fewer free weights fitting a small text less closely is not settled: a run of
-128,000 steps draws about 23 times the length of the training text, the unshared model was
-not given a regulariser beyond the weight decay every cell has, and round 30 used the rates
-chosen at 32,000 steps. At seed 0, doubling the unshared rate to 0.002 cut the validation
-gap from 0.0108 to 0.0034 and the held-out gap from 0.0137 to 0.0023 (round 32), using the
-losses rounded to four places.
-The other two seeds at that rate are needed to judge the lead.
+The second comparison holds compute equal and gives each module its own weights or
+shares just the attention weights. **Round 30's lead does not survive tuning the
+unshared model's learning rate.** At 32,000 steps the shared model won every seed on
+both losses, with a mean validation lead of 0.0053 (round 25). At 128,000 steps the
+lead looked larger at the same rates (0.0093, round 30). But doubling the unshared
+rate from 0.001 to 0.002 brought its mean validation loss down from 0.9300 to 0.9228.
+The shared model at 0.002 reached 0.9207. The gap of 0.0021 is smaller than the
+unshared model's seed standard deviation of 0.0031, and the unshared model wins
+seed 1 on both losses (round 33). Sharing saves a quarter of the weights at this
+depth. These runs establish no loss advantage at 128,000 steps.
+
+There was no separate test of stronger regularisation. Tuning the rate alone already
+removed the consistent lead that extra weight decay was meant to explain. Both
+models used weight decay 0.1 and no dropout. Whether stronger regularisation
+would put the unshared model ahead remains unknown.
 
 What limits both: one width (256), one dataset of 90 million bytes, models of 5 to 13
 million weights, three seeds, differences under one percent of the loss, and one source
@@ -141,8 +140,8 @@ a cost at far larger scale. In compute the design saves nothing at any depth tri
 way to store a quarter fewer weights (on the GPU, 37 MiB of weights against the unshared
 model's 49 at sixteen modules, with training peaks within 2% of each other). What would
 widen or undo the measurement is in the ledger as open hypotheses: the whole-chunk arm at
-128,000 steps, the unshared model at twelve modules, the lead at the unshared model's best
-rate on seed 0 at 128,000 steps, a regularised unshared model, and a larger width and text.
+128,000 steps, the unshared model at twelve modules, a regularised unshared model, and a
+larger width and text.
 
 A map that training can reorder, started from the fixed map, adds nothing to it: it moved
 at every seed and ended at the fixed map's loss (round 23, under "Fixed maps").
@@ -396,8 +395,19 @@ Round 32 doubled the unshared rate to 0.002. At seed 0 the unshared model reache
 0.9236 on validation and 0.9225 held out. It came closer to the shared model on both
 losses and beat its own runs at 0.001 and 0.0005. The hypothesis that 0.001 was best
 stays open under the ledger rule because the two rate comparisons disagree.
-The smaller gap could fall within the spread across seeds. Comparing both models
-at 0.002 takes two more unshared runs and reuses the three shared runs from round 30.
+The smaller gap called for the other two seeds at 0.002.
+
+Round 33 completed those two unshared runs and reused the three shared runs from
+round 30. At 128,000 steps, with both rates at 0.002, the validation losses in seed
+order were 0.9202, 0.9205 and 0.9214 for the shared model against 0.9236, 0.9194
+and 0.9255 for the unshared model. Held out, the shared model reached 0.9202,
+0.9201 and 0.9196 against 0.9225, 0.9172 and 0.9239.
+
+The shared model wins seeds 0 and 2 and loses seed 1 on each loss. The equal-rate
+comparison is open under the three-seed rule. Round 30 remains supported at its
+original rates. The unshared model improved at every seed on both losses when
+its rate doubled, so the apparent growth of the lead with training depended on
+using the rate chosen at 32,000 steps.
 
 Round 26 went back to the classic architecture: eight modules that all use one attention chunk,
 4,673,280 stored weights, against the plain model of six modules, which stores 5.6% more
@@ -782,7 +792,7 @@ hand in the ledger; statuses are computed.
 | 1 | the-unshared-sixteen-module-model-had-its-best-learning-rate | The unshared sixteen-module model was not run above its best rate. Its long sweep ran 0.001 and 0.002 on seed 0 (0.9507, 0.9534) and stopped, by the one rule every cell is swept by, at the lower of the two, with 0.0005 untried at the long budget. One run settles it: the unshared cell at seed 0, 32,000 steps and rate 0.0005, about 2 GPU-hours. A loss at or above 0.9507 leaves round 25 as it stands; one below 0.9442, the shared model's seed 0, would undo it at that seed; between the two, the shared model's lead is smaller than round 25 gives. Round 27 ran it: 0.9516 at rate 0.0005 against 0.9507 at 0.001, so round 25 stands. The comparison below names the two rates and the one seed, so the loop can pick it; supported means the untried rate was no better at that seed, and open that it was lower: completing that rate to three seeds is then an edit of the comparison, made only where a status could change. | `32000/l16-modern` at rate 0.001 below `32000/l16-modern` at rate 0.0005, seed 0 alone: -0.0009 | **supported** |
 | 1 | the-whole-chunk-arm-at-sixteen-modules-had-its-best-learning-rate | The sixteen-module comparison is not an artefact of the rate sweep. The two arms were swept by one rule and it stopped at different places: the attention-only cell ran its long budget at rates 0.001, 0.002 and 0.004 (0.9443, 0.9442, 0.9519 on seed 0), the whole-chunk cell at 0.001 and 0.002 alone (0.9521, 0.9491), because its best rate at the long budget was also its best at the short one and led by less than 0.005. So the whole-chunk arm ended at the top of the rates it ran, with 0.004 untried. One run settles it: the whole-chunk cell at seed 0, 32,000 steps and rate 0.004, about 2.4 GPU-hours. A loss at or above 0.9491 leaves the comparison as it stands; a lower one means the whole-chunk arm was run below its best rate and the pair has to be read again at that rate with three seeds. Round 28 ran it: 0.9499 at rate 0.004 against 0.9491 at 0.002 on validation loss (0.9453 against 0.9461 held out), so the comparison stands as it was. The comparison below names the two rates and the one seed, so the loop can pick it; supported means the untried rate was no better at that seed, and open that it was lower: completing that rate to three seeds is then an edit of the comparison, made only where a status could change. | `32000/both-c12-l16-modern` at rate 0.002 below `32000/both-c12-l16-modern` at rate 0.004, seed 0 alone: -0.0008 | **supported** |
 | 1 | a-map-training-can-reorder-from-the-mod-map-beats-the-mod-map | A map that starts as the mod map and can be reordered by training ends below the mod map kept fixed. Eight modern modules share two attention chunks and own their feed-forward weights, as in the design the report describes; the movable cell keeps a score per module and chunk, starts them so that the map is the mod map, and lets training move them. It stores exactly the fixed cell's 4,865,184 weights, since a trained map is eight chunk numbers, and trains at the fixed cell's learning rate. By construction it is the fixed model at the first step and trains exactly as the fixed model, bit for bit, until its map first moves (a test in the repository holds it to that); it is not prevented from ending worse once the map has moved, and no construction here is. What trains a score is a first-order signal, the slope of the loss along a small blend of the module's weights toward another chunk, not a measurement of what the swap would do. What earlier rounds tried of learned maps is different in kind: every router (routed, argmax, keys, stopped, freed, held, kept) picks a chunk per token, the last three leaning on the mod map while they do, and all lost to the fixed map; frozen turns a per-token router into one map after a quarter of training, a map learned from scratch rather than from the mod map; drawn maps are random and never trained. This is the first cell where one map for the whole model is learned starting from the mod map. Each run records every move of the map and, every 500 steps, how far each module's mod-map chunk leads its other chunk, so a map that never moved reads as exactly that, and a lead that never fell can be told from one that fell and recovered. Supported would mean that maps training moved ended lower at every seed; whether the map a run ended with is the better fixed map from the first step is a further comparison, not this one. Refuted would mean moving costs. Open with no moves would mean the scores never gathered enough against the mod map to overtake a lead of 2, which says as much about that lead as about the map. | `32000/attn-movable-c2-modern` below `32000/attn-c2-modern`: +0.0001, +0.0001, +0.0003 | **refuted** |
-| 1 | sharing-attention-still-leads-at-the-best-unshared-rate-on-seed-zero | At 128,000 steps the sixteen-module model sharing four attention chunks still ends below the unshared model at the rate that won the unshared sweep on seed 0. Round 32 narrowed the validation gap to 0.0034 at rate 0.002. Two more unshared seeds at that rate complete the comparison with the shared runs from round 30. Supported means the lead survives on validation, with a qualification if any held-out seed disagrees. Open means the lead is no longer established and refuted means the unshared model wins. The original comparison at different rates retains its own status. | `128000/attn-l16-modern` at rate 0.002 below `128000/l16-modern` at rate 0.002: not run | **open** |
+| 1 | sharing-attention-still-leads-at-the-best-unshared-rate-on-seed-zero | At 128,000 steps the sixteen-module model sharing four attention chunks still ends below the unshared model at the rate that won the unshared sweep on seed 0. Round 32 narrowed the validation gap to 0.0034 at rate 0.002. Two more unshared seeds at that rate complete the comparison with the shared runs from round 30. Supported means the lead survives on validation, with a qualification if any held-out seed disagrees. Open means the lead is no longer established and refuted means the unshared model wins. The original comparison at different rates retains its own status. | `128000/attn-l16-modern` at rate 0.002 below `128000/l16-modern` at rate 0.002: -0.0034, +0.0011, -0.0041 | **open** |
 | 2 | reuse-survives-the-modern-architecture | The gain from reuse survives the modern architecture: with rotary positions, root-mean-square norms and a gated feed-forward, eight modules reusing four chunks still beat the plain model of four modules. | `32000/both-modern` below `32000/plain-l4-modern`: -0.0425, -0.0422, -0.0326 | **supported** |
 | 2 | sharing-beats-a-narrowed-modern-model | In the modern architecture the shared model beats a plain model that keeps all eight modules and stores no fewer weights: eight modules reusing four chunks through the fixed map reach a lower loss than the plain model narrowed to width 184, the width nearest to the shared model's stored weights among multiples of 8, which stores 70,088 more weights (2.1%). | `32000/both-modern` below `32000/plain-w184-modern`: -0.0115, -0.0097, -0.0152 | **supported** |
 | 2 | the-mod-map-beats-a-map-drawn-at-random | Which module uses which chunk matters: in the modern architecture the mod map, where every chunk serves two modules four apart, reaches a lower loss than a fixed map drawn at random over the same four chunks. A drawn map uses every chunk, so it stores exactly the mod map's weights, and it trains at the mod map's learning rate. One comparison per drawn map: supported means every drawn map is worse, refuted that every one is better, and open that the maps do not all fall on one side by more than the spread of training seeds. | `32000/both-modern` below `32000/both-drawn-d1-modern`: -0.0210, -0.0175, -0.0203<br>`32000/both-modern` below `32000/both-drawn-d2-modern`: -0.0135, -0.0099, -0.0104<br>`32000/both-modern` below `32000/both-drawn-d3-modern`: -0.0051, +0.0030, -0.0033<br>`32000/both-modern` below `32000/both-drawn-d4-modern`: -0.0015, +0.0030, -0.0011 | **open** |
@@ -807,7 +817,7 @@ hand in the ledger; statuses are computed.
 | 3 | one-attention-chunk-for-every-module-beats-a-shallower-model | Attention can be shared all the way: eight modules of width 256 that all use one attention chunk and own their feed-forward weights reach a lower loss than the plain model of six modules, which stores about 6% more. Sharing the attention bank alone sits 0.0055 below the plain curve at four chunks and 0.0075 below at two; this asks whether the gain keeps growing to one chunk, where the stored attention weights are an eighth of the unshared model's. Supported would say attention needs storing once; refuted, that two chunks is about where the gain stops. | `32000/attn-c1` below `32000/plain-l6`: -0.0053, -0.0004, -0.0003 | **open** |
 | 3 | one-attention-chunk-for-every-module-costs-loss-at-equal-compute-in-the-modern-architecture | Attention cannot be shared all the way for nothing: the unshared modern model of eight modules at width 256 reaches a lower loss than the same modules all using one attention chunk and owning their feed-forward weights, which store 4,602,016 weights, 28.6% fewer, at the same compute per token. At two attention chunks three seeds do not separate the shared model from the unshared one (0.9814 against 0.9819); this asks whether one chunk is where sharing attention starts to cost. Refuted would say one stored attention chunk was no worse than eight in this model; open, that three seeds show no cost. | `32000/modern` below `32000/attn-c1-modern`: -0.0087, -0.0096, -0.0157 | **supported** |
 | 3 | sharing-attention-alone-costs-loss-at-equal-compute-at-twelve-modules | Where between eight and sixteen modules the shared model starts to end below the unshared one: the unshared modern model of twelve modules at width 256 reaches a lower loss than twelve modules sharing three attention chunks (7,231,984 stored weights), which compute the same. At eight modules three seeds did not separate the two and at sixteen the shared model is lower at every seed. The shared cell has its runs (round 29); the unshared cell has none. Supported would put a price on the dropped weights at this depth, open would say none is shown, and refuted that the shared model is the better one from twelve modules on. | `32000/l12-modern` below `32000/attn-c3-l12-modern`: not run | **open** |
-| 3 | the-shared-models-lead-survives-a-regularised-unshared-model | The shared model's lead over the unshared sixteen-module model is not only regularisation: an unshared model given a regulariser of its own (dropout, or a weight decay chosen for it; every cell here trains with weight decay 0.1 and no dropout) still ends above the shared one at 128,000 steps. Round 30 left this open: the lead grew with training and the unshared model's validation curve levelled off first, rising a little at one seed of three. The model has no dropout and the ledger no axis for either, so no cell can settle this yet; it needs an axis for the regulariser, a sweep of it on the unshared cell, and three seeds at its best value. It stays listed until a comparison can be written. | no cell | **open** |
+| 3 | the-shared-models-lead-survives-a-regularised-unshared-model | The shared model's lead over the unshared sixteen-module model is not only regularisation: an unshared model given a regulariser of its own (dropout, or a weight decay chosen for it; every cell here trains with weight decay 0.1 and no dropout) still ends above the shared one at 128,000 steps. Round 30 left this open: the lead grew with training and the unshared model's validation curve levelled off first, rising a little at one seed of three. Round 33 removed the consistent lead by changing the unshared rate alone. A stronger weight decay would use the existing optimizer and leave the model unchanged, but it could no longer test whether extra regularisation was needed to close that gap. No separate regularisation run was made. | no cell | **open** |
 | 4 | own-ends-beat-the-all-shared-map | At equal stored weights, giving the first and the last module chunks of their own and looping the modules between them beats sharing every chunk alike: with four chunks for eight modules in the modern architecture, the map 0 1 2 1 2 1 2 3 reaches a lower loss than the mod map 0 1 2 3 0 1 2 3, which stores the same weights. | `32000/both-ends-modern` below `32000/both-modern`: +0.0178, +0.0124, +0.0132 | **refuted** |
 | 4 | sharing-attention-alone-costs-loss-at-equal-compute | Sharing attention is not free at equal compute: the unshared model of eight modules at width 256 reaches a lower loss than the same modules sharing two attention chunks, which multiply by the same number of weights per token and store 24% fewer. The differences are the price of those weights; refuted would mean attention weights can be dropped for nothing. | `32000/full` below `32000/attn-c2`: -0.0078, -0.0076, -0.0086 | **supported** |
 | 4 | sharing-attention-alone-costs-loss-at-equal-compute-in-the-modern-architecture | Sharing attention is not free at equal compute in the modern architecture either: the unshared modern model of eight modules at width 256 reaches a lower loss than the same modules sharing two attention chunks through the mod map, which multiply by the same number of weights per token and store 24.5% fewer (4,865,184 against 6,444,192). In the classic architecture the unshared model is lower at every seed, by 0.008 on average. Both cells have their runs, so the status is computed from them: supported would put a price on the dropped weights, refuted would mean the shared model is the better one outright, and open that three seeds do not separate the two. | `32000/modern` below `32000/attn-c2-modern`: +0.0021, +0.0013, -0.0019 | **open** |
@@ -1168,6 +1178,16 @@ the-unshared-sixteen-module-model-had-its-best-learning-rate-at-128000-steps (pr
 
 One earlier attempt stopped after the log reached step 11,000. Its estimated 0.74 GPU-hours are outside the completed run's time.
 
+### Round 33: sharing-attention-still-leads-at-the-best-unshared-rate-on-seed-zero
+
+sharing-attention-still-leads-at-the-best-unshared-rate-on-seed-zero (priority 1) is the highest-priority open hypothesis with an unfinished comparison that fits 25 GPU-hours; the cheapest is 128000/attn-l16-modern at rate 0.002 against 128000/l16-modern at rate 0.002, estimated at 13.8 GPU-hours.
+
+128000/attn-l16-modern reached 0.9207 nats per byte with 9,598,784 stored weights at rate 0.002; 128000/l16-modern reached 0.9228 with 12,756,800 at rate 0.002. Lower minus higher by seed: -0.0034, +0.0011, -0.0041. No status changed.
+
+2 runs, 23.7 GPU-hours of training against an estimate of 13.8; ledger rows written: `128000/l16-modern`.
+
+The unshared model wins seed 1 on both losses. The mean validation gap of 0.0021 is within the unshared model's seed spread of 0.0031. Four partial attempts at seed 1 lost about 7.5 GPU-hours outside the finished runs. Three were interrupted during GPU checkpoint or restore, including a restore with too little free memory, and one by a system restart. These interruptions provide no evidence about the model.
+
 ### The modern cells beside the classic architecture
 
 Each cell of the modern architecture that has three seeds at the long budget, beside the
@@ -1368,7 +1388,7 @@ where three seeds share a rate.
 | cell | shared | pick | draw | chunks | rank | modules | width | steps | architecture | start | stored weights | learning rate | mean loss | seed sd | runs |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | `128000/attn-l16-modern` | attn | fixed | 0 | 4 | 0 | 16 | 256 | 128000 | modern | scratch | 9,598,784 | 0.002 | 0.9207 | 0.0006 | 3 |
-| `128000/l16-modern` | none | fixed | 0 | 4 | 0 | 16 | 256 | 128000 | modern | scratch | 12,756,800 | 0.001 | 0.9300 | 0.0019 | 5 |
+| `128000/l16-modern` | none | fixed | 0 | 4 | 0 | 16 | 256 | 128000 | modern | scratch | 12,756,800 | 0.002 | 0.9228 | 0.0031 | 7 |
 | `32000/attn-c1` | attn | fixed | 0 | 1 | 0 | 8 | 256 | 32000 | classic | scratch | 4,673,280 | 0.002 | 0.9999 | 0.0009 | 5 |
 | `32000/attn-c1-modern` | attn | fixed | 0 | 1 | 0 | 8 | 256 | 32000 | modern | scratch | 4,602,016 | 0.002 | 0.9932 | 0.0016 | 4 |
 | `32000/attn-c2` | attn | fixed | 0 | 2 | 0 | 8 | 256 | 32000 | classic | scratch | 4,936,448 | 0.002 | 0.9913 | 0.0014 | 5 |
@@ -2164,6 +2184,8 @@ Both experiments and the learning-rate sweep, from the run files.
 | l16-modern | 1 | 128,000 | 0.001 | 12,756,800 | 0.9278 | 0.9283 | 26827 |
 | l16-modern | 2 | 128,000 | 0.001 | 12,756,800 | 0.9313 | 0.9338 | 28401 |
 | l16-modern | 0 | 128,000 | 0.002 | 12,756,800 | 0.9236 | 0.9225 | 24881 |
+| l16-modern | 1 | 128,000 | 0.002 | 12,756,800 | 0.9194 | 0.9172 | 43004 |
+| l16-modern | 2 | 128,000 | 0.002 | 12,756,800 | 0.9255 | 0.9239 | 42401 |
 | attn-c1 | 0 | 32,000 | 0.001 | 4,673,280 | 1.0275 | 1.0203 | 2133 |
 | attn-c1 | 0 | 32,000 | 0.002 | 4,673,280 | 0.9990 | 0.9899 | 2125 |
 | attn-c1 | 1 | 32,000 | 0.002 | 4,673,280 | 0.9998 | 0.9939 | 2410 |

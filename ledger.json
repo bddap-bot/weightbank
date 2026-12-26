@@ -722,7 +722,7 @@
    "id": "the-shared-models-lead-survives-a-regularised-unshared-model",
    "priority": 3,
    "status": "open",
-   "statement": "The shared model's lead over the unshared sixteen-module model is not only regularisation: an unshared model given a regulariser of its own (dropout, or a weight decay chosen for it; every cell here trains with weight decay 0.1 and no dropout) still ends above the shared one at 128,000 steps. Round 30 left this open: the lead grew with training and the unshared model's validation curve levelled off first, rising a little at one seed of three. The model has no dropout and the ledger no axis for either, so no cell can settle this yet; it needs an axis for the regulariser, a sweep of it on the unshared cell, and three seeds at its best value. It stays listed until a comparison can be written.",
+   "statement": "The shared model's lead over the unshared sixteen-module model is not only regularisation: an unshared model given a regulariser of its own (dropout, or a weight decay chosen for it; every cell here trains with weight decay 0.1 and no dropout) still ends above the shared one at 128,000 steps. Round 30 left this open: the lead grew with training and the unshared model's validation curve levelled off first, rising a little at one seed of three. Round 33 removed the consistent lead by changing the unshared rate alone. A stronger weight decay would use the existing optimizer and leave the model unchanged, but it could no longer test whether extra regularisation was needed to close that gap. No separate regularisation run was made.",
    "settle": []
   },
   {
@@ -741,7 +741,8 @@
     {
      "lower": {"shared": "attn", "modules": 16, "steps": 128000, "architecture": "modern"},
      "higher": {"modules": 16, "steps": 128000, "architecture": "modern"},
-     "rates": {"lower": 0.002, "higher": 0.002}
+     "rates": {"lower": 0.002, "higher": 0.002},
+     "differences": [-0.0034, 0.0011, -0.0041]
     }
    ]
   }
@@ -1520,6 +1521,22 @@
    "differences": [0.0074],
    "reading": "128000/l16-modern reached 0.9310 nats per byte with 12,756,800 stored weights at rate 0.001; 128000/l16-modern reached 0.9236 with 12,756,800 at rate 0.002. Lower minus higher by seed (seed 0 alone): +0.0074. No status changed.",
    "note": "One earlier attempt stopped after the log reached step 11,000. Its estimated 0.74 GPU-hours are outside the completed run's time."
+  },
+  {
+   "hypothesis": "sharing-attention-still-leads-at-the-best-unshared-rate-on-seed-zero",
+   "lower": {"shared": "attn", "modules": 16, "steps": 128000, "architecture": "modern"},
+   "higher": {"modules": 16, "steps": 128000, "architecture": "modern"},
+   "rates": {"lower": 0.002, "higher": 0.002},
+   "budget_gpu_hours": 25,
+   "estimated_gpu_hours": 13.8,
+   "why": "sharing-attention-still-leads-at-the-best-unshared-rate-on-seed-zero (priority 1) is the highest-priority open hypothesis with an unfinished comparison that fits 25 GPU-hours; the cheapest is 128000/attn-l16-modern at rate 0.002 against 128000/l16-modern at rate 0.002, estimated at 13.8 GPU-hours.",
+   "runs": ["runs/128000/l16-modern-lr0.002-s1.json", "runs/128000/l16-modern-lr0.002-s2.json"],
+   "rows": ["128000/l16-modern"],
+   "gpu_hours": 23.7,
+   "statuses": {},
+   "differences": [-0.0034, 0.0011, -0.0041],
+   "reading": "128000/attn-l16-modern reached 0.9207 nats per byte with 9,598,784 stored weights at rate 0.002; 128000/l16-modern reached 0.9228 with 12,756,800 at rate 0.002. Lower minus higher by seed: -0.0034, +0.0011, -0.0041. No status changed.",
+   "note": "The unshared model wins seed 1 on both losses. The mean validation gap of 0.0021 is within the unshared model's seed spread of 0.0031. Four partial attempts at seed 1 lost about 7.5 GPU-hours outside the finished runs. Three were interrupted during GPU checkpoint or restore, including a restore with too little free memory, and one by a system restart. These interruptions provide no evidence about the model."
   }
  ],
  "cells": [
@@ -1556,9 +1573,9 @@
   {
    "cell": {"modules": 16, "steps": 128000, "architecture": "modern"},
    "stored_weights": 12756800,
-   "rate": 0.001,
-   "loss": 0.93,
-   "seed_sd": 0.0019,
+   "rate": 0.002,
+   "loss": 0.9228,
+   "seed_sd": 0.0031,
    "runs": [
     {
      "file": "runs/128000/l16-modern-lr0.0005-s0.json",
@@ -1594,6 +1611,20 @@
      "seed": 0,
      "loss": 0.9236,
      "seconds": 24881
+    },
+    {
+     "file": "runs/128000/l16-modern-lr0.002-s1.json",
+     "rate": 0.002,
+     "seed": 1,
+     "loss": 0.9194,
+     "seconds": 43004
+    },
+    {
+     "file": "runs/128000/l16-modern-lr0.002-s2.json",
+     "rate": 0.002,
+     "seed": 2,
+     "loss": 0.9255,
+     "seconds": 42401
     }
    ]
   },
