@@ -3,3 +3,6 @@ __pycache__/
 .mypy_cache/
 .pytest_cache/
 result
+
+runs/**/*.pt
+runs/**/*.pt.tmp

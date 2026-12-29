@@ -170,6 +170,11 @@ The first command reproduces one run, any run in the ledger, and writes it to
 `WEIGHTBANK_GPU_MIB=4400` caps the memory a run's allocator may reserve; a run that needs
 more stops with an out-of-memory error instead of changing its result.
 
+The trainer replaces a checkpoint beside the run file every 500 steps. Rerun the same
+command to resume from the last complete checkpoint. The loop skips completed runs
+and resumes the first missing one. The checkpoint uses the run filename with `.pt` in
+place of `.json` and is removed once the result is written.
+
 ## Exploring the design space
 
 [ledger.json](ledger.json) is the record of what has been tried and what is open. It has

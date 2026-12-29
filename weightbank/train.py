@@ -17,7 +17,7 @@ from torch.amp.grad_scaler import GradScaler
 
 from weightbank import data
 from weightbank.configs import LEDGER, config
-from weightbank.model import CONTEXT, FIT_PART, SETTLE_PART, Picks, Transformer
+from weightbank.model import CONTEXT, FIT_PART, SETTLE_PART, Bank, Picks, Transformer
 
 RUNS = Path("runs")
 BATCH = 64
@@ -222,20 +222,48 @@ def train(plan: Plan) -> Run:
     if GPU_MIB in os.environ:
         torch.cuda.set_per_process_memory_fraction(int(os.environ[GPU_MIB]) * 2**20 / total)
     print(f"{name} seed {seed}: {free / 2**20:.0f} MiB of GPU memory free", flush=True)
-    corpus = data.load(device)
+    return train_on(plan, data.load(device), plan.path.with_suffix(".pt"))
+
+
+def train_on(plan: Plan, corpus: data.Corpus, checkpoint: Path) -> Run:
+    name, seed, steps = plan.config, plan.seed, plan.steps
+    device = corpus.train.device
     torch.manual_seed(seed)
     generator = torch.Generator(device).manual_seed(seed)
     model = Transformer(config(name)).to(device)
     stored = model.stored_weights()
     print(f"stored weights {stored}", flush=True)
     optimizer = optimizer_for(model, plan.peak_rate)
-    scaler = GradScaler()
+    scaler = GradScaler(enabled=device.type == "cuda")
     curve: list[list[float]] = []
     leads: list[list[float]] = []
     paces: list[float] = []
     fitted_loss: float | None = None
+    first = 0
+    banks: tuple[Bank[Any], ...] = (model.attention, model.feed_forward)
+    if checkpoint.exists():
+        saved = torch.load(checkpoint, map_location="cpu", weights_only=True)
+        if saved["plan"] != asdict(plan):
+            raise ValueError(f"{checkpoint} holds another plan")
+        first = saved["step"]
+        # A fitted bank drops chunks after the optimizer has taken its parameter list.
+        model.advance(first - 1, steps)
+        model.load_state_dict(saved["model"])
+        for index, bank in enumerate(banks):
+            bank.map, bank.moves, bank.settled_picks = saved["banks"][index]
+        for key, parameter in model.named_parameters():
+            parameter.requires_grad_(key not in saved["frozen"])
+        optimizer.load_state_dict(saved["optimizer"])
+        scaler.load_state_dict(saved["scaler"])
+        curve, leads, paces, fitted_loss = saved["history"]
+        generator.set_state(saved["sampler"])
+        torch.set_rng_state(saved["cpu"])
+        if device.type == "cuda":
+            torch.cuda.set_rng_state(saved["cuda"], device)
+        del saved
+        print(f"resumed after step {first}", flush=True)
     started = time.monotonic()
-    for step in range(steps):
+    for step in range(first, steps):
         if step == steps // SETTLE_PART:
             settle(model, corpus.train[: LOG_WINDOWS * CONTEXT + 1])
         if step == steps // FIT_PART and model.unfitted():
@@ -261,6 +289,26 @@ def train(plan: Plan) -> Run:
                 f"{paces[-1] * 1000:.0f} ms a step",
                 flush=True,
             )
+            checkpoint.parent.mkdir(parents=True, exist_ok=True)
+            temporary = checkpoint.with_suffix(".pt.tmp")
+            torch.save(
+                {
+                    "plan": asdict(plan),
+                    "step": step + 1,
+                    "model": model.state_dict(),
+                    "banks": [(bank.map, bank.moves, bank.settled_picks) for bank in banks],
+                    "frozen": [key for key, parameter in model.named_parameters() if not parameter.requires_grad],
+                    "optimizer": optimizer.state_dict(),
+                    "scaler": scaler.state_dict(),
+                    "history": (curve, leads, paces, fitted_loss),
+                    "sampler": generator.get_state(),
+                    "cpu": torch.get_rng_state(),
+                    "cuda": torch.cuda.get_rng_state(device) if device.type == "cuda" else None,
+                },
+                temporary,
+            )
+            temporary.replace(checkpoint)
+            print(f"checkpoint at step {step + 1}", flush=True)
             started = time.monotonic()
     if steps % LOG_EVERY:
         paces.append((time.monotonic() - started) / (steps % LOG_EVERY))
@@ -311,6 +359,7 @@ def main() -> None:
     partial = plan.path.with_suffix(".partial")
     partial.write_text(json.dumps(asdict(run), indent=1) + "\n")
     partial.replace(plan.path)
+    plan.path.with_suffix(".pt").unlink(missing_ok=True)
 
 
 if __name__ == "__main__":
