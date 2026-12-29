@@ -86,14 +86,26 @@ their strength would have built this model. What those sources do not give, in w
 read, is two comparisons, both now held here at three seeds and reproducible from the run
 files.
 
-The first says which weights to share. With stored weights 0.04% apart and compute equal,
+The first compares which weights to share at 32,000 steps. With stored weights 0.04% apart and compute equal,
 sharing attention alone ends below cycling whole layers at twelve modules (7.2 million
 stored weights; every seed, both losses; round 29) and at sixteen (9.6 million; every seed
 on validation loss, two of three held out; round 22), and at eight modules (4.9 million) at
 two seeds of three. The margin is 0.003 to 0.005 nats per byte, about a third to a half of
-a percent of the loss, and does not grow steadily with depth. The two single runs that
-tested whether either sixteen-module arm had been run below its best learning rate moved
-neither (rounds 27 and 28).
+a percent of the loss, and does not grow steadily with depth. At sixteen modules the best seed-zero
+validation rate among 0.001, 0.002 and 0.004 was 0.002 for both attention sharing
+and cycling. Rounds 27 and 28 checked the full unshared model at 0.0005 and
+cycling at 0.004 respectively. Neither improved on its earlier rate.
+
+**At 128,000 steps we cannot say whether attention sharing beats either whole-layer
+cycling or a narrower unshared model at equal storage once each has its own tuned
+rate.** Round 34 tested twelve whole layers cycled through sixteen modules
+(9,602,544 weights) on seed 0. Raising the rate from 0.001 to 0.002 lowered
+validation loss from 0.9271 to 0.9223 and held-out loss from 0.9249 to 0.9187.
+At 0.002 the four attention chunks from round 30 did better on validation
+(0.92023) but worse held out (0.92017). Attention's rate came from 32,000 steps.
+The remaining budget could cover neither the 0.004 run for cycling nor the
+comparison on seeds 1 and 2. The narrower model's earlier comparison was at eight modules
+and 32,000 steps. We have no corresponding sixteen-module result.
 
 The second comparison holds compute equal and gives each module its own weights or
 shares just the attention weights. **Round 30's lead does not survive tuning the

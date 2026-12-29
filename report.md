@@ -103,14 +103,26 @@ their strength would have built this model. What those sources do not give, in w
 read, is two comparisons, both now held here at three seeds and reproducible from the run
 files.
 
-The first says which weights to share. With stored weights 0.04% apart and compute equal,
+The first compares which weights to share at 32,000 steps. With stored weights 0.04% apart and compute equal,
 sharing attention alone ends below cycling whole layers at twelve modules (7.2 million
 stored weights; every seed, both losses; round 29) and at sixteen (9.6 million; every seed
 on validation loss, two of three held out; round 22), and at eight modules (4.9 million) at
 two seeds of three. The margin is 0.003 to 0.005 nats per byte, about a third to a half of
-a percent of the loss, and does not grow steadily with depth. The two single runs that
-tested whether either sixteen-module arm had been run below its best learning rate moved
-neither (rounds 27 and 28).
+a percent of the loss, and does not grow steadily with depth. At sixteen modules the best seed-zero
+validation rate among 0.001, 0.002 and 0.004 was 0.002 for both attention sharing
+and cycling. Rounds 27 and 28 checked the full unshared model at 0.0005 and
+cycling at 0.004 respectively. Neither improved on its earlier rate.
+
+**At 128,000 steps we cannot say whether attention sharing beats either whole-layer
+cycling or a narrower unshared model at equal storage once each has its own tuned
+rate.** Round 34 tested twelve whole layers cycled through sixteen modules
+(9,602,544 weights) on seed 0. Raising the rate from 0.001 to 0.002 lowered
+validation loss from 0.9271 to 0.9223 and held-out loss from 0.9249 to 0.9187.
+At 0.002 the four attention chunks from round 30 did better on validation
+(0.92023) but worse held out (0.92017). Attention's rate came from 32,000 steps.
+The remaining budget could cover neither the 0.004 run for cycling nor the
+comparison on seeds 1 and 2. The narrower model's earlier comparison was at eight modules
+and 32,000 steps. We have no corresponding sixteen-module result.
 
 The second comparison holds compute equal and gives each module its own weights or
 shares just the attention weights. **Round 30's lead does not survive tuning the
@@ -777,6 +789,7 @@ hand in the ledger; statuses are computed.
 
 | priority | hypothesis | statement | settling comparisons (lower minus higher, by seed) | status |
 |---|---|---|---|---|
+| 0 | the-whole-chunk-arm-keeps-rate-0.002-at-128000-steps | At sixteen modern modules and 128,000 steps, the plan screens twelve whole chunks cycled through the modules at seed zero at rates 0.001, 0.002 and 0.004. The three rates were tried at 32,000 steps, where 0.002 won validation loss; that does not establish its rate at this budget. Each screen is a separate comparison and completed runs are reused. Choose the lowest finite validation loss, breaking an exact tie toward the lower rate; held-out loss is reported but does not select the rate. Supported means neither neighboring rate improves validation at seed zero; open means one does or a screen is missing. These one-seed screens do not decide the attention-versus-whole-layer finding. Complete seeds one and two only at the selected rate, provided the remaining budget covers them. If the best screened rate is at an edge, record that the optimum is not bracketed; any further screen needs its deciding outcomes written first and must fit the remaining budget. Compare with round 30 attention runs at 0.002, reporting paired differences on both losses and the ledger status from validation. A lead requires every seed lower and a mean margin above both seed standard deviations; a reversal requires the opposite; otherwise it is open. Call attention ahead on both losses only when both satisfy that rule. If the tuned cycling comparison is open or refuted, do not run the narrowed control: no advantage beyond whole-layer cycling has been established. If it is supported on both losses, test the narrowed control next if the remaining budget permits. The attention rate was selected at 32,000 steps and has not been swept at 128,000; this comparator is conditional on that rate until its own screen fits the budget. A total limit of 60 GPU-hours includes interrupted runs; budget or memory exhaustion leaves the missing evidence explicit and is not a model result. | `128000/both-c12-l16-modern` at rate 0.002 below `128000/both-c12-l16-modern` at rate 0.001, seed 0 alone: -0.0048<br>`128000/both-c12-l16-modern` at rate 0.002 below `128000/both-c12-l16-modern` at rate 0.004, seed 0 alone: not run | **open** |
 | 1 | a-per-token-pick-over-the-feed-forward-bank-alone-beats-the-fixed-map-over-it | With the feed-forward bank alone shared, where within the bank no token reads through another token's pick, a per-token pick reaches a lower loss than the mod map over the same bank at the same steps. Over both banks seven picks lost to the mod map; this is the untested place the freed pick's runs make most likely for a pick to hold its own. The per-token cell has its runs (1.0090 at 4,430,404 stored weights); the fixed-map cell with only the feed-forward bank shared has none and trains at the fixed map's pace. | `32000/ff-routed` below `32000/ff`: +0.0057, +0.0044, +0.0037 | **refuted** |
 | 1 | a-per-token-pick-over-the-attention-bank-alone-loses-to-the-fixed-map | With the attention bank alone shared, the mod map reaches a lower loss than the per-token pick over the same bank at the same steps. One reading of why it would: each token writes its key and value under its own chunk and queries read them under another. The freed pick's runs point here (only its attention picks left the map) without a control. Placing the pick's cost in this bank takes this result together with the feed-forward one. The per-token cell has its runs (1.0137 at 5,480,004 stored weights); the fixed-map cell with only the attention bank shared has none. | `32000/attn` below `32000/attn-routed`: -0.0237, -0.0244, -0.0299 | **supported** |
 | 1 | low-rank-correction | A shared bank plus a low-rank correction per module beats plain sharing at equal stored weights: one chunk per bank with a rank-24 correction in each of the 8 modules reaches a lower loss than the fixed map with two chunks, which stores 2,304 more weights (0.1%). | `32000/both-c1-r24` below `32000/both-c2`: +0.0094, +0.0081, +0.0023 | **refuted** |
@@ -1181,6 +1194,16 @@ sharing-attention-still-leads-at-the-best-unshared-rate-on-seed-zero (priority 1
 
 The unshared model wins seed 1 on both losses. The mean validation gap of 0.0021 is within the unshared model's seed spread of 0.0031. Four partial attempts at seed 1 lost about 7.5 GPU-hours outside the finished runs. Three were interrupted during GPU checkpoint or restore, including a restore with too little free memory, and one by a system restart. These interruptions provide no evidence about the model.
 
+### Round 34: the-whole-chunk-arm-keeps-rate-0.002-at-128000-steps
+
+the-whole-chunk-arm-keeps-rate-0.002-at-128000-steps (priority 0) is the highest-priority open hypothesis with an unfinished comparison that fits 27 GPU-hours; the cheapest is 128000/both-c12-l16-modern at rate 0.002 against 128000/both-c12-l16-modern at rate 0.001, estimated at 18.2 GPU-hours.
+
+128000/both-c12-l16-modern reached 0.9223 nats per byte with 9,602,544 stored weights at rate 0.002; 128000/both-c12-l16-modern reached 0.9271 with 9,602,544 at rate 0.001. Lower minus higher by seed (seed 0 alone): -0.0048. No status changed.
+
+2 runs, 22.9 GPU-hours of training against an estimate of 18.2; ledger rows written: `128000/both-c12-l16-modern`.
+
+On seed 0, cycling at 0.002 beat 0.001 on both losses. Five interrupted attempts cost an estimated 29.5 GPU-hours beyond the completed runs. The remaining 7.57 hours would not cover another run at the fastest observed full-run time of 8.95 hours. The 0.004 screen and seeds 1 and 2 remain missing.
+
 ### The modern cells beside the classic architecture
 
 Each cell of the modern architecture that has three seeds at the long budget, beside the
@@ -1380,6 +1403,7 @@ where three seeds share a rate.
 | cell | shared | pick | draw | chunks | rank | modules | width | steps | architecture | start | stored weights | learning rate | mean loss | seed sd | runs |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | `128000/attn-l16-modern` | attn | fixed | 0 | 4 | 0 | 16 | 256 | 128000 | modern | scratch | 9,598,784 | 0.002 | 0.9207 | 0.0006 | 3 |
+| `128000/both-c12-l16-modern` | both | fixed | 0 | 12 | 0 | 16 | 256 | 128000 | modern | scratch | 9,602,544 |  |  |  | 2 |
 | `128000/l16-modern` | none | fixed | 0 | 4 | 0 | 16 | 256 | 128000 | modern | scratch | 12,756,800 | 0.002 | 0.9228 | 0.0031 | 7 |
 | `32000/attn-c1` | attn | fixed | 0 | 1 | 0 | 8 | 256 | 32000 | classic | scratch | 4,673,280 | 0.002 | 0.9999 | 0.0009 | 5 |
 | `32000/attn-c1-modern` | attn | fixed | 0 | 1 | 0 | 8 | 256 | 32000 | modern | scratch | 4,602,016 | 0.002 | 0.9932 | 0.0016 | 4 |
@@ -2170,6 +2194,8 @@ Both experiments and the learning-rate sweep, from the run files.
 | attn-l16-modern | 0 | 128,000 | 0.002 | 9,598,784 | 0.9202 | 0.9202 | 56606 |
 | attn-l16-modern | 1 | 128,000 | 0.002 | 9,598,784 | 0.9205 | 0.9201 | 38025 |
 | attn-l16-modern | 2 | 128,000 | 0.002 | 9,598,784 | 0.9214 | 0.9196 | 42722 |
+| both-c12-l16-modern | 0 | 128,000 | 0.001 | 9,602,544 | 0.9271 | 0.9249 | 32225 |
+| both-c12-l16-modern | 0 | 128,000 | 0.002 | 9,602,544 | 0.9223 | 0.9187 | 50320 |
 | l16-modern | 0 | 128,000 | 0.0005 | 12,756,800 | 0.9462 | 0.9506 | 41033 |
 | l16-modern | 0 | 128,000 | 0.001 | 12,756,800 | 0.9310 | 0.9339 | 36807 |
 | l16-modern | 1 | 128,000 | 0.001 | 12,756,800 | 0.9278 | 0.9283 | 26827 |
