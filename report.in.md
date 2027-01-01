@@ -96,16 +96,16 @@ validation rate among 0.001, 0.002 and 0.004 was 0.002 for both attention sharin
 and cycling. Rounds 27 and 28 checked the full unshared model at 0.0005 and
 cycling at 0.004 respectively. Neither improved on its earlier rate.
 
-**At 128,000 steps we cannot say whether attention sharing beats either whole-layer
-cycling or a narrower unshared model at equal storage once each has its own tuned
-rate.** Round 34 tested twelve whole layers cycled through sixteen modules
-(9,602,544 weights) on seed 0. Raising the rate from 0.001 to 0.002 lowered
-validation loss from 0.9271 to 0.9223 and held-out loss from 0.9249 to 0.9187.
-At 0.002 the four attention chunks from round 30 did better on validation
-(0.92023) but worse held out (0.92017). Attention's rate came from 32,000 steps.
-The remaining budget could cover neither the 0.004 run for cycling nor the
-comparison on seeds 1 and 2. The narrower model's earlier comparison was at eight modules
-and 32,000 steps. We have no corresponding sixteen-module result.
+**At 128,000 steps neither method leads on both losses at equal storage on
+the one common seed.** Rounds 34 and 35 compared three rates for twelve whole
+layers cycled through sixteen modules (9,602,544 weights). At rates 0.001,
+0.002 and 0.004, seed 0 reached validation losses of 0.92708, 0.92232 and
+0.92820 and held-out losses of 0.92493, 0.91870 and 0.92450. Validation
+therefore selects 0.002. At that rate four attention chunks (9,598,784
+weights) did better on validation (0.92023) but worse held out (0.92017).
+Attention's rate came from 32,000 steps. Neither neighboring rate has yet
+been measured for attention at this length. The narrower unshared model's
+earlier comparison was at eight modules and 32,000 steps.
 
 The second comparison holds compute equal and gives each module its own weights or
 shares just the attention weights. **Round 30's lead does not survive tuning the
@@ -133,7 +133,7 @@ attention-only sharing was not searched for; the nearest source read, Zhussip et
 a cost at far larger scale. In compute the design saves nothing at any depth tried: it is a
 way to store a quarter fewer weights (on the GPU, 37 MiB of weights against the unshared
 model's 49 at sixteen modules, with training peaks within 2% of each other). What would
-widen or undo the measurement is in the ledger as open hypotheses: the whole-chunk arm at
+widen or undo the measurement is in the ledger as open hypotheses: the attention rate at
 128,000 steps, the unshared model at twelve modules, a regularised unshared model, and a
 larger width and text.
 
